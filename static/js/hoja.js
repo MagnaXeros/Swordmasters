@@ -252,7 +252,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   const hechTbody = document.getElementById('hechizos-tbody');
+  // Índice de hechizos por nombre, para completar dificultad/disimulo en personajes
+  // guardados antes de que estos campos existieran.
+  const hechizosIndice = {};
+  ['hechizosBlanca','hechizosNegra','hechizosArcana'].forEach(k => {
+    (DATOS[k] || []).forEach(h => { hechizosIndice[h.nombre] = h; });
+  });
+
   (estado.hechizos || []).forEach(h => {
+    const master = hechizosIndice[h.nombre] || {};
+    const dificultad = h.dificultad ?? master.dificultad ?? '—';
+    const disimulo   = h.disimulo   ?? master.disimulo   ?? '—';
     const tipoKey = h.tipo === 'blanca' ? 'descBlanca' : h.tipo === 'negra' ? 'descNegra' : 'descArcana';
     const desc = (DATOS.descComunes||{})[h.nombre] || (DATOS[tipoKey]||{})[h.nombre] || '';
     const tr = document.createElement('tr');
@@ -260,8 +270,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       <td class="spell-name">${h.nombre}</td>
       <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.nivel ?? '—'}</td>
       <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.em ?? '—'}</td>
-      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.dificultad ?? '—'}</td>
-      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.disimulo ?? '—'}</td>`;
+      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${dificultad}</td>
+      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${disimulo}</td>`;
     hechTbody?.appendChild(tr);
     if (desc) {
       const tr2 = document.createElement('tr');
