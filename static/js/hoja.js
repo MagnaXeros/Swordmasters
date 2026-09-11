@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const magBase = calcularBase(magForm, estado.caracteristicas);
     set('p-tipo-magia', magiaActiva);
     set('mag-nivel', magPts);
-    set('mag-car',   formatFormula(magForm));
+    set('mag-car',   `${magBase} (${formatFormula(magForm)})`);
     set('mag-tot',   magBase + magPts);
     set('mag-em',    d.esencia);
   }
@@ -259,11 +259,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     tr.innerHTML = `
       <td class="spell-name">${h.nombre}</td>
       <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.nivel ?? '—'}</td>
-      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.em ?? '—'}</td>`;
+      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.em ?? '—'}</td>
+      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.dificultad ?? '—'}</td>
+      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.disimulo ?? '—'}</td>`;
     hechTbody?.appendChild(tr);
     if (desc) {
       const tr2 = document.createElement('tr');
-      tr2.innerHTML = `<td colspan="3" style="font-size:.58rem;color:var(--muted);font-style:italic;padding:0 3px 3px;">${desc}</td>`;
+      tr2.innerHTML = `<td colspan="5" style="font-size:.58rem;color:var(--muted);font-style:italic;padding:0 3px 3px;">${desc}</td>`;
       hechTbody?.appendChild(tr2);
     }
   });

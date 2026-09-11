@@ -1719,13 +1719,15 @@ function renderMagia() {
       div.innerHTML = `
         <span class="hechizo-nombre">${hechizo.nombre}</span>
         <span class="hechizo-em">EM: ${hechizo.em}</span>
+        <span class="hechizo-dif" title="Dificultad">Dif: ${hechizo.dificultad ?? '-'}</span>
+        <span class="hechizo-dis" title="Disimulo">Dis: ${hechizo.disimulo ?? '-'}</span>
         <span class="hechizo-costo-pts">${costoPorNivel} pts</span>`;
       div.addEventListener('click', () => {
         if (!puedePagar && !elegido) return;
         if (elegido) {
           mmr.hechizosElegidos = mmr.hechizosElegidos.filter(h => !(h.nombre === hechizo.nombre && h.nivel === nv));
         } else {
-          mmr.hechizosElegidos.push({ nombre: hechizo.nombre, nivel: nv, em: hechizo.em, tipo: mmr.tipoMagia });
+          mmr.hechizosElegidos.push({ nombre: hechizo.nombre, nivel: nv, em: hechizo.em, dificultad: hechizo.dificultad, disimulo: hechizo.disimulo, tipo: mmr.tipoMagia });
         }
         estado.hechizos = mmr.hechizosElegidos;
         renderMagia();
