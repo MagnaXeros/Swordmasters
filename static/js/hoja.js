@@ -225,22 +225,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (def && ulD) { const li = document.createElement('li'); li.textContent = def.nombre; ulD.appendChild(li); }
   });
 
-  // ── MAGIA (ocultar si no tiene) ──
-  const magiaActiva2 = MAGIAS.find(m => (habsPuebloSet.has(m) ? 5 : 0) + (estado.habilidades[m] || 0) > 0);
-  const rezoPts2 = (habsPuebloSet.has('Rezo') ? 5 : 0) + (estado.habilidades['Rezo'] || 0);
-  // Ocultar sección magia si no tiene
-  const magiaSection = document.querySelector('.hoja-bottom > .sec-box:first-child');
-  if (magiaSection && !magiaActiva2) magiaSection.style.display = 'none';
-  // Ocultar sección rezo si no tiene
-  const rezoSection = document.querySelector('.hoja-bottom > .sec-box:last-child');
-  if (rezoSection && !rezoPts2) rezoSection.style.display = 'none';
-  // Si ninguna tiene, ocultar el div bottom completo
-  const hojaBottom = document.querySelector('.hoja-bottom');
-  if (hojaBottom && !magiaActiva2 && !rezoPts2) hojaBottom.style.display = 'none';
   // ── MAGIA ──
-  const tipoMagia = (estado.hechizos || []).find(h => h.tipo)?.tipo || null;
   const MAGIAS = ['Magia Blanca','Magia Negra','Magia Arcana'];
   const magiaActiva = MAGIAS.find(m => (habsPuebloSet.has(m) ? 5 : 0) + (estado.habilidades[m] || 0) > 0);
+  const rezoPtsCheck = (habsPuebloSet.has('Rezo') ? 5 : 0) + (estado.habilidades['Rezo'] || 0);
+
+  // Ocultar sección magia si no tiene
+  const magiaSection = document.querySelector('.hoja-bottom > .sec-box:first-child');
+  if (magiaSection && !magiaActiva) magiaSection.style.display = 'none';
+  // Ocultar sección rezo si no tiene
+  const rezoSection = document.querySelector('.hoja-bottom > .sec-box:last-child');
+  if (rezoSection && !rezoPtsCheck) rezoSection.style.display = 'none';
+  // Si ninguna tiene, ocultar el div bottom completo
+  const hojaBottom = document.querySelector('.hoja-bottom');
+  if (hojaBottom && !magiaActiva && !rezoPtsCheck) hojaBottom.style.display = 'none';
+
   if (magiaActiva) {
     const magPts  = (habsPuebloSet.has(magiaActiva) ? 5 : 0) + (estado.habilidades[magiaActiva] || 0);
     const magForm = DATOS.habilidades?.[magiaActiva] || 'Inteligencia';
