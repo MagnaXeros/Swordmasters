@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const magBase = calcularBase(magForm, estado.caracteristicas);
     set('p-tipo-magia', magiaActiva);
     set('mag-nivel', magPts);
-    set('mag-car',   magForm.split(' ')[0]);
+    set('mag-car',   formatFormula(magForm));
     set('mag-tot',   magBase + magPts);
     set('mag-em',    d.esencia);
   }
@@ -257,16 +257,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const desc = (DATOS.descComunes||{})[h.nombre] || (DATOS[tipoKey]||{})[h.nombre] || '';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="spell-name" colspan="${desc ? 1 : 3}">${h.nombre}</td>
-      ${!desc ? '' : `<td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.nivel}</td>
-      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.em}</td>`}`;
+      <td class="spell-name">${h.nombre}</td>
+      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.nivel ?? '—'}</td>
+      <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.em ?? '—'}</td>`;
+    hechTbody?.appendChild(tr);
     if (desc) {
       const tr2 = document.createElement('tr');
       tr2.innerHTML = `<td colspan="3" style="font-size:.58rem;color:var(--muted);font-style:italic;padding:0 3px 3px;">${desc}</td>`;
-      hechTbody?.appendChild(tr);
       hechTbody?.appendChild(tr2);
-    } else {
-      hechTbody?.appendChild(tr);
     }
   });
 
@@ -277,7 +275,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const rezoBase = calcularBase(rezoForm, estado.caracteristicas);
     set('p-religion', estado.religion || '—');
     set('rezo-nivel', rezoPts);
-    set('rezo-car',   rezoForm.split('/')[0].trim().slice(0,3));
+    set('rezo-car',   formatFormula(rezoForm));
     set('rezo-tot',   rezoBase + rezoPts);
     set('rezo-pts',   d.ptosRezo || '—');
   }
@@ -317,3 +315,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function set(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 function safeid(str)  { return str.replace(/[^a-zA-Z0-9]/g, '_'); }
+
+// Convierte fórmulas como "(Inteligencia + Sabiduría)/2" o "Inteligencia / Agilidad"
+// en etiquetas cortas y legibles: "Prom. Int/Sab" o "Int/Agi"
+function formatFormula(formula) {
+  if (!formula) return formula;
+  const ABBR = {
+    'Percepción':'Perc', 'Apariencia':'Apar', 'Inteligencia':'Int',
+    'Sabiduría':'Sab', 'Agilidad':'Agi', 'Fuerza':'Fue', 'Coraje':'Cor'
+  };
+  let out = formula;
+  Object.entries(ABBR).forEach(([full, abbr]) => { out = out.split(full).join(abbr); });
+  const esPromedio = /\)\s*\/\s*2/.test(out);
+  out = out.replace(/[()]/g, '');
+  if (esPromedio) {
+    out = out.replace(/\/\s*2/, '').replace(/\+/g, '/').replace(/\s+/g, '');
+    return 'Prom. ' + out;
+  }
+  return out.replace(/\s+/g, '');
+}
