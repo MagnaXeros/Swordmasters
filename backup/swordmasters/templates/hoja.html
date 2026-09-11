@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Swordmasters — Hoja de Personaje</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <style>
+    .hoja-wrap  { max-width: 900px; margin: 0 auto; padding: 0 16px 40px; }
+    .hoja-toolbar { display:flex; justify-content:space-between; align-items:center; padding:10px 0; margin-bottom:12px; }
+    .hoja-stats { display: grid; grid-template-columns: repeat(7,1fr); gap: 8px; }
+    .hoja-stat  { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 6px; text-align: center; }
+    .sname { font-size: .68rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+    .sval  { font: 700 1.5rem/1 'Cinzel', serif; color: var(--gold-glow); }
+    .stag  { font-size: .65rem; margin-top: 4px; min-height: 14px; }
+    .hoja-derivados { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+    .hoja-kv { display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid var(--border); font-size:.85rem; }
+    .hoja-kv .k { color: var(--muted); }
+    .hoja-kv .v { font-weight: 700; font-family: 'Cinzel', serif; }
+    .hoja-crits { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; text-align:center; }
+    .hoja-crit  { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px; }
+    .cloc { font-size: .65rem; color: var(--muted); text-transform: uppercase; margin-bottom: 4px; }
+    .cvc  { font: 700 1rem/1 'Cinzel', serif; color: var(--gold); }
+    .hoja-habs-table { width:100%; border-collapse:collapse; font-size:.85rem; }
+    .hoja-habs-table th, .hoja-habs-table td { border:1px solid var(--border); padding:5px 8px; vertical-align:middle; }
+    .hoja-habs-table th { background:var(--surface2); font-family:'Cinzel',serif; font-size:.75rem; color:var(--muted); }
+    .hoja-section-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+    .hoja-box { border:1px solid var(--border); border-radius:var(--radius); padding:10px; }
+    .hoja-box-title { font-family:'Cinzel',serif; font-size:.75rem; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; border-bottom:1px solid var(--border); padding-bottom:5px; }
+    @media print { .no-print { display:none !important; } body { background:#fff; color:#111; } .card { border-color:#ccc; background:#fff; } }
+  </style>
+</head>
+<body>
+  <div class="hoja-wrap no-print" style="padding-top:12px">
+    <div class="hoja-toolbar">
+      <button class="btn btn-outline" id="btn-volver">← Volver al creador</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline" id="btn-exportar">Exportar JSON</button>
+        <button class="btn btn-primary" id="btn-imprimir">Imprimir / PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hoja-error" style="display:none;text-align:center;padding:60px;color:var(--gold);font-family:'Cinzel',serif">
+    <p style="font-size:1.2rem">No hay personaje guardado.</p>
+    <p style="margin-top:10px"><a href="/" style="color:var(--gold)">← Crear un personaje</a></p>
+  </div>
+
+  <div class="hoja-wrap">
+    <div class="hoja-page">
+
+      <div class="card" style="margin-bottom:10px">
+        <div class="card-title">Hoja de Personaje — Swordmasters</div>
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:14px">
+          <div><div style="font-size:.75rem;color:var(--muted);font-family:'Cinzel',serif;margin-bottom:3px">Nombre</div><div style="font-family:'Cinzel',serif;font-size:1.1rem;font-weight:700" id="p-nombre">—</div></div>
+          <div><div style="font-size:.75rem;color:var(--muted);font-family:'Cinzel',serif;margin-bottom:3px">Pueblo</div><div style="font-family:'Cinzel',serif;font-weight:700" id="p-pueblo">—</div></div>
+          <div><div style="font-size:.75rem;color:var(--muted);font-family:'Cinzel',serif;margin-bottom:3px">Nivel</div><div style="font-family:'Cinzel',serif;font-weight:700">1</div></div>
+          <div><div style="font-size:.75rem;color:var(--muted);font-family:'Cinzel',serif;margin-bottom:3px">Fe</div><div style="font-family:'Cinzel',serif;font-weight:700" id="p-fe">—</div></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:10px;margin-bottom:10px">
+        <div class="card">
+          <div class="card-title">Características</div>
+          <div class="hoja-stats">
+            <div class="hoja-stat"><div class="sname">Fuerza</div><div class="sval" id="c_Fuerza">—</div><div class="stag" id="tag_Fuerza"></div></div>
+            <div class="hoja-stat"><div class="sname">Agilidad</div><div class="sval" id="c_Agilidad">—</div><div class="stag" id="tag_Agilidad"></div></div>
+            <div class="hoja-stat"><div class="sname">Percepción</div><div class="sval" id="c_Percepci_n">—</div><div class="stag" id="tag_Percepci_n"></div></div>
+            <div class="hoja-stat"><div class="sname">Apariencia</div><div class="sval" id="c_Apariencia">—</div><div class="stag" id="tag_Apariencia"></div></div>
+            <div class="hoja-stat"><div class="sname">Inteligencia</div><div class="sval" id="c_Inteligencia">—</div><div class="stag" id="tag_Inteligencia"></div></div>
+            <div class="hoja-stat"><div class="sname">Sabiduría</div><div class="sval" id="c_Sabidur_a">—</div><div class="stag" id="tag_Sabidur_a"></div></div>
+            <div class="hoja-stat"><div class="sname">Coraje</div><div class="sval" id="c_Coraje">—</div><div class="stag" id="tag_Coraje"></div></div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div class="card">
+            <div class="card-title">Derivados</div>
+            <div class="hoja-derivados">
+              <div class="hoja-kv"><span class="k">Puntos de Vida</span><span class="v" id="d-pv">—</span></div>
+              <div class="hoja-kv"><span class="k">Reacción</span><span class="v" id="d-reaccion">—</span></div>
+              <div class="hoja-kv"><span class="k">Pts Sangrado</span><span class="v" id="d-psangre">—</span></div>
+              <div class="hoja-kv"><span class="k">Pts de Rezo</span><span class="v" id="d-rezo">—</span></div>
+              <div class="hoja-kv"><span class="k">Esencia Mágica</span><span class="v" id="d-esencia">0</span></div>
+              <div class="hoja-kv"><span class="k">Def. vs Magia</span><span class="v" id="d-defmagia">0</span></div>
+              <div class="hoja-kv"><span class="k">Fe</span><span class="v" id="d-fe">—</span></div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Valores Críticos (VC1 / VC2)</div>
+            <div class="hoja-crits">
+              <div class="hoja-crit"><div class="cloc">Cabeza</div><div class="cvc" id="vc-cabeza">—</div></div>
+              <div class="hoja-crit"><div class="cloc">Pecho</div><div class="cvc" id="vc-pecho">—</div></div>
+              <div class="hoja-crit"><div class="cloc">Brazos</div><div class="cvc" id="vc-brazos">—</div></div>
+              <div class="hoja-crit"><div class="cloc">Piernas</div><div class="cvc" id="vc-piernas">—</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:10px">
+        <div class="card-title">Habilidades</div>
+        <table class="hoja-habs-table" id="tbl-habs">
+          <thead><tr>
+            <th style="width:26px">⭐</th>
+            <th>Habilidad</th>
+            <th>Especialización</th>
+            <th style="width:40px;text-align:center">Pts</th>
+            <th>Característica(s)</th>
+            <th style="width:80px;text-align:center">Chequeo</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="hoja-section-row" style="margin-bottom:10px">
+        <div class="hoja-box"><div class="hoja-box-title">Ventajas</div><ul id="p-ventajas" style="margin:0;padding-left:14px;font-size:.85rem"></ul></div>
+        <div class="hoja-box"><div class="hoja-box-title">Defectos</div><ul id="p-defectos" style="margin:0;padding-left:14px;font-size:.85rem"></ul></div>
+      </div>
+
+      <div class="hoja-section-row">
+        <div class="hoja-box" style="min-height:60px"><div class="hoja-box-title">Equipo y dinero</div></div>
+        <div class="hoja-box" style="min-height:60px"><div class="hoja-box-title">Notas</div></div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:.75rem;color:var(--muted)">
+        <span>Generado: <span id="p-fecha">—</span></span>
+        <span>ID: <span id="p-id">—</span></span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="{{ url_for('static', filename='js/hoja.js') }}"></script>
+</body>
+</html>

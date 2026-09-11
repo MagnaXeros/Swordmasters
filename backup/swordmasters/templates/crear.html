@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Swordmasters — Creación de Personaje</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="page-wrap">
+
+    <!-- HEADER -->
+    <header class="site-header">
+      <h1>Swordmasters</h1>
+      <p>Creación de personaje</p>
+    </header>
+
+    <!-- NAV DE PASOS -->
+    <nav class="steps-nav" aria-label="Pasos de creación">
+      <button class="step-btn active">1. Pueblo</button>
+      <button class="step-btn">2. Características</button>
+      <button class="step-btn">3. Hab. Pueblo</button>
+      <button class="step-btn">4. Habilidades</button>
+      <button class="step-btn">5. Ventajas</button>
+    </nav>
+
+    <!-- ╔══════════════════════════════════════╗ -->
+    <!-- ║  PASO 1 — Pueblo & datos básicos     ║ -->
+    <!-- ╚══════════════════════════════════════╝ -->
+    <div class="step-panel active" id="paso-0">
+      <div class="card">
+        <div class="card-title">Datos del personaje</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="inp-nombre">Nombre del personaje</label>
+            <input type="text" id="inp-nombre" placeholder="Ej: Aldric el Sombrío" />
+          </div>
+          <div class="form-group">
+            <label for="sel-pueblo">Pueblo</label>
+            <select id="sel-pueblo">
+              <option value="">— Elegí un pueblo —</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="inp-fe">Fe (2–4)</label>
+            <input type="number" id="inp-fe" min="2" max="4" value="3" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Info del pueblo (se rellena por JS) -->
+      <div id="info-pueblo-card" style="display:none" class="card">
+        <div class="card-title">Información del pueblo</div>
+        <div id="info-pueblo-contenido"></div>
+      </div>
+
+      <div class="nav-row">
+        <span></span>
+        <button class="btn btn-primary" data-goto="1">Siguente: Características →</button>
+      </div>
+    </div>
+
+    <!-- ╔══════════════════════════════════════╗ -->
+    <!-- ║  PASO 2 — Características            ║ -->
+    <!-- ╚══════════════════════════════════════╝ -->
+    <div class="step-panel" id="paso-1">
+      <div class="card">
+        <div class="card-title">Distribución de Características</div>
+        <p class="text-muted" style="margin-bottom:14px;font-style:italic">
+          Distribuí todos los puntos de tu pueblo. Mínimo 1 por característica.
+          Las <span class="text-gold">★ destacadas</span> pueden llegar a 9;
+          las <span class="text-danger">penalizadas</span> hasta 6; el resto hasta 8.
+        </p>
+
+        <div id="cont-caracts" class="carac-grid"></div>
+
+        <div class="puntos-info" style="margin-top:14px">
+          <span id="pts-carac-info">Elegí un pueblo primero</span>
+        </div>
+      </div>
+
+      <!-- Derivados rápidos -->
+      <div class="card">
+        <div class="card-title">Valores derivados (vista previa)</div>
+        <div class="derivados-grid">
+          <div class="derivado-item">
+            <div class="derivado-label">Puntos de Vida</div>
+            <div class="derivado-val">
+              <span id="der-pv">—</span>
+              <span style="font-size:.85rem;color:var(--muted)"> + tirada</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+              <button class="btn btn-outline" id="btn-tirar-pv" style="font-size:.75rem;padding:5px 10px">
+                Tirar 3d6
+              </button>
+              <span class="font-cinzel text-gold" id="pv-resultado" style="font-size:1.1rem"></span>
+            </div>
+          </div>
+          <div class="derivado-item">
+            <div class="derivado-label">Reacción (Ag + Int)</div>
+            <div class="derivado-val" id="der-reaccion">—</div>
+          </div>
+          <div class="derivado-item">
+            <div class="derivado-label">Puntos de Sangrado</div>
+            <div class="derivado-val" id="der-psangre">—</div>
+          </div>
+          <div class="derivado-item">
+            <div class="derivado-label">Esencia Mágica</div>
+            <div class="derivado-val" id="der-esencia">—</div>
+          </div>
+          <div class="derivado-item">
+            <div class="derivado-label">Defensa vs Magia</div>
+            <div class="derivado-val" id="der-defmagia">—</div>
+          </div>
+          <div class="derivado-item">
+            <div class="derivado-label">Puntos de Rezo</div>
+            <div class="derivado-val" id="der-rezo">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button class="btn btn-outline" data-goto="0">← Volver</button>
+        <button class="btn btn-primary" data-goto="2">Siguiente: Habilidades del Pueblo →</button>
+      </div>
+    </div>
+
+    <!-- ╔══════════════════════════════════════╗ -->
+    <!-- ║  PASO 3 — Habilidades del Pueblo     ║ -->
+    <!-- ╚══════════════════════════════════════╝ -->
+    <div class="step-panel" id="paso-2">
+      <div class="card">
+        <div class="card-title">Habilidades del Pueblo</div>
+        <p class="text-muted" style="margin-bottom:12px;font-style:italic">
+          Elegí hasta <strong>3 habilidades</strong> de las que ofrece tu pueblo.
+          Estas habilidades ya están "dominadas" y aparecerán marcadas con ⭐ en tu hoja.
+        </p>
+        <div style="margin-bottom:10px;font-family:'Cinzel',serif;font-size:.85rem;color:var(--gold)">
+          <span id="info-hab-pueblo">0 / 3 seleccionadas</span>
+        </div>
+
+        <div id="cont-habs-pueblo" class="pueblo-habs"></div>
+        <div id="arma-select-wrap"></div>
+      </div>
+
+      <div class="nav-row">
+        <button class="btn btn-outline" data-goto="1">← Volver</button>
+        <button class="btn btn-primary" data-goto="3">Siguiente: Habilidades →</button>
+      </div>
+    </div>
+
+    <!-- ╔══════════════════════════════════════╗ -->
+    <!-- ║  PASO 4 — Habilidades Generales      ║ -->
+    <!-- ╚══════════════════════════════════════╝ -->
+    <div class="step-panel" id="paso-3">
+      <div class="card">
+        <div class="card-title">Habilidades Generales</div>
+        <p class="text-muted" style="margin-bottom:8px;font-style:italic">
+          Las 3 habilidades del pueblo arrancan en nivel 5 gratis (se muestra <b style="color:var(--gold)">5+</b>). Los puntos extra se cobran desde nivel 5.
+          Las habilidades con 📚 también se pueden subir con Puntos de Cultura.
+        </p>
+        <div class="pts-resumen">
+          <span id="pts-hab-info">Elegí un pueblo en el paso 1</span>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table class="habs-table" id="tabla-habs">
+            <thead>
+              <tr>
+                <th style="width:28px">⭐</th>
+                <th>Habilidad</th>
+                <th>Especialización</th>
+                <th style="width:80px;text-align:center">Extra pts</th>
+                <th style="width:70px;text-align:center">Costo</th>
+                <th>Característica(s)</th>
+                <th style="width:80px;text-align:center">Chequeo</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Puntos de Cultura -->
+      <div class="card" style="margin-top:12px">
+        <div class="card-title">Puntos de Cultura</div>
+        <p class="text-muted" style="margin-bottom:10px;font-style:italic">
+          Según tu valor de Sabiduría obtenés Puntos de Cultura para distribuir entre estas habilidades de conocimiento.
+          Se suman a los niveles que ya tengas por Puntos de Habilidades.
+        </p>
+        <div class="pts-resumen">
+          <span id="pts-cultura-info">—</span>
+        </div>
+        <div id="cont-cultura" style="margin-top:10px;overflow-x:auto"></div>
+      </div>
+
+      <div class="nav-row">
+        <button class="btn btn-outline" data-goto="2">← Volver</button>
+        <button class="btn btn-primary" data-goto="4">Siguiente: Ventajas y Defectos →</button>
+      </div>
+    </div>
+
+    <!-- ╔══════════════════════════════════════╗ -->
+    <!-- ║  PASO 5 — Ventajas y Defectos        ║ -->
+    <!-- ╚══════════════════════════════════════╝ -->
+    <div class="step-panel" id="paso-4">
+      <div class="card">
+        <div class="card-title">Ventajas y Defectos</div>
+
+        <!-- Barra de puntos sticky -->
+        <div class="vd-puntos-bar" id="vd-puntos-bar">
+          <div class="vd-puntos-resumen" id="vd-puntos-resumen">
+            Seleccioná un pueblo para ver los puntos disponibles
+          </div>
+          <div class="vd-puntos-detalle" id="vd-puntos-detalle"></div>
+        </div>
+
+        <!-- Reglas rápidas -->
+        <div class="vd-reglas">
+          <span>Empezás con <b>2 pts</b></span>
+          <span class="sep">·</span>
+          <span>Defecto elegido <b class="text-danger">+4 pts</b></span>
+          <span class="sep">·</span>
+          <span>Defecto al azar <b class="text-danger">+8 pts</b></span>
+          <span class="sep">·</span>
+          <span>Máx. <b>2 defectos</b> → <b>14 pts</b></span>
+        </div>
+
+        <!-- Tabs -->
+        <div class="vd-tabs">
+          <button class="vd-tab active" data-tab="ventajas">
+            ✦ Ventajas <span class="vd-tab-count" id="tab-count-v">0</span>
+          </button>
+          <button class="vd-tab" data-tab="defectos">
+            ✦ Defectos <span class="vd-tab-count" id="tab-count-d">0</span>
+          </button>
+        </div>
+
+        <!-- Panel Ventajas -->
+        <div class="vd-panel active" id="panel-ventajas">
+          <div id="cont-ventajas" class="vd-list"></div>
+        </div>
+
+        <!-- Panel Defectos -->
+        <div class="vd-panel" id="panel-defectos">
+          <div class="vd-defectos-header">
+            <span class="text-muted" style="font-style:italic;font-size:.9rem">
+              Elegí hasta 2 defectos. Cada uno otorga +4 pts de ventaja (o +8 si es al azar).
+            </span>
+            <button class="btn btn-outline btn-sm" id="btn-defecto-azar">🎲 Tirar al azar</button>
+          </div>
+          <div id="cont-defectos" class="vd-list"></div>
+        </div>
+      </div>
+
+      <!-- Tooltip global (se posiciona por JS) -->
+      <div id="vd-tooltip" class="vd-tooltip" role="tooltip" aria-hidden="true"></div>
+
+      <div class="nav-row">
+        <button class="btn btn-outline" data-goto="3">← Volver</button>
+        <button class="btn btn-primary" id="btn-finalizar">Ver hoja de personaje →</button>
+      </div>
+    </div>
+
+  </div><!-- /page-wrap -->
+
+  <script type="module" src="{{ url_for('static', filename='js/crear.js') }}"></script>
+
+  <script>
+    // Script auxiliar para mostrar info del pueblo seleccionado (sin módulo)
+    // Los datos reales los maneja crear.js; esto solo es UI extra
+  </script>
+</body>
+</html>
