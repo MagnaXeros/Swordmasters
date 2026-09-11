@@ -246,7 +246,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const magBase = calcularBase(magForm, estado.caracteristicas);
     set('p-tipo-magia', magiaActiva);
     set('mag-nivel', magPts);
-    set('mag-car',   `${magBase} (${formatFormula(magForm)})`);
+    setConNota('mag-car', magBase, formatFormula(magForm));
     set('mag-tot',   magBase + magPts);
     set('mag-em',    d.esencia);
   }
@@ -287,7 +287,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const rezoBase = calcularBase(rezoForm, estado.caracteristicas);
     set('p-religion', estado.religion || '—');
     set('rezo-nivel', rezoPts);
-    set('rezo-car',   formatFormula(rezoForm));
+    setConNota('rezo-car', rezoBase, formatFormula(rezoForm));
     set('rezo-tot',   rezoBase + rezoPts);
     set('rezo-pts',   d.ptosRezo || '—');
   }
@@ -327,6 +327,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function set(id, val) { const el = document.getElementById(id); if (el) el.textContent = val; }
 function safeid(str)  { return str.replace(/[^a-zA-Z0-9]/g, '_'); }
+
+// Muestra un valor principal grande, con una etiqueta aclaratoria chica debajo
+// (por ejemplo: "7" y, más chico, "Prom. Int/Sab")
+function setConNota(id, valor, nota) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = `${valor}<div style="font-size:.45rem;font-weight:400;color:var(--muted);margin-top:1px;">${nota}</div>`;
+}
 
 // Convierte fórmulas como "(Inteligencia + Sabiduría)/2" o "Inteligencia / Agilidad"
 // en etiquetas cortas y legibles: "Prom. Int/Sab" o "Int/Agi"
