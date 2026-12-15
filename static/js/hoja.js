@@ -2,6 +2,7 @@
 import { cargar, guardar, estado, exportarJSON, calcularBase, calcularDerivados, MAGIAS,
          calcularModsVentajas, basePueblo, nivelHab, chequeoTexto, slotsIdioma, IDIOMAS_HAB } from './estado.js';
 import { cargarDatos } from './api.js';
+import { codificar, guardarEnLista } from './guardados.js';
 
 const ARMAS = ['Armas de Filo de una Mano', 'Armas Pesadas de una Mano', 'Armas Pesadas de dos Manos',
   'Armas de Asta', 'Armas Arrojadizas', 'Arcos y Ballestas', 'Escudos', 'Combate sin Armas'];
@@ -32,6 +33,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   paginaDos();
   anexo();
   conectar();
+  document.title = `${estado.nombre} - Swordmasters`;   // nombre sugerido para el PDF
+  await ponerCodigo();
   await document.fonts.ready;
   ajustarTextos();
 
@@ -248,6 +251,11 @@ function medio(pagina, x, y, w, texto, op = {}) {
   campo(pagina, x - w / 2, y, w, texto, op)?.classList.add('medio');
 }
 
+/** Al pie de la página 2: con esto el creador puede volver a abrir el personaje desde el PDF */
+async function ponerCodigo() {
+  document.getElementById('codigo-datos').textContent = await codificar(estado);
+}
+
 /** Achica los textos que no entran en su renglón */
 function ajustarTextos() {
   document.querySelectorAll('.campo').forEach(el => {
@@ -290,7 +298,9 @@ function conectar() {
   document.getElementById('btn-figura').addEventListener('click', () => {
     estado.figura = estado.figura === 'b' ? 'a' : 'b';   // la hoja oficial trae dos
     guardar();
+    guardarEnLista();
     pintarFigura();
+    ponerCodigo();
   });
   document.getElementById('chk-anexo').addEventListener('change', e => document.body.classList.toggle('sin-anexo', !e.target.checked));
 }

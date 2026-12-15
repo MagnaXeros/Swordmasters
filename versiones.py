@@ -10,6 +10,14 @@ PROXIMA = {
 
 VERSIONES = [
     {
+        "version": "2.3", "fecha": "15/12/2026",
+        "titulo": "Guardar y volver a abrir personajes",
+        "cambios": [
+            "Mis personajes: los personajes quedan guardados en el navegador para seguirlos después.",
+            "Abrir PDF o JSON: el PDF de la hoja lleva los datos adentro y se puede volver a cargar en el creador.",
+        ],
+    },
+    {
         "version": "2.2.1", "fecha": "15/12/2026",
         "titulo": "Tiradas más claras",
         "cambios": [

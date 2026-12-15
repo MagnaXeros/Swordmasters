@@ -30,6 +30,12 @@ body { background: #2a2010; font-family: 'Crimson Text', Georgia, serif; color: 
 /* Dentro de un círculo o hexágono: --y es el centro */
 .campo.medio { bottom: auto; top: calc(var(--y) * var(--u)); transform: translateY(-50%); text-align: center; font-weight: 700; }
 
+.codigo {
+  --u: calc(100cqw / 1654);
+  position: absolute; left: calc(155 * var(--u)); width: calc(1290 * var(--u)); top: calc(2196 * var(--u));
+  font: calc(9 * var(--u))/1.15 monospace; font-variant-ligatures: none; color: #999; overflow-wrap: anywhere;
+}
+
 /* ── Anexo ── */
 .anexo { padding: 28px 38px 38px; }
 .encabezado { display: block; width: 62%; margin: 0 auto 4px; }

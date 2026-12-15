@@ -1,6 +1,7 @@
 // estado.js — estado del personaje en memoria + derivados calculados
 
 export const estado = {
+  id: null,               // en la lista de personajes guardados (guardados.js)
   nombre: '',
   pueblo: '',
   fe: 3,
@@ -33,9 +34,9 @@ export const estado = {
   figura: 'a',            // silueta de la hoja: 'a' o 'b'
 };
 
-/** Guarda el personaje en sessionStorage */
-export function guardar() {
-  const json = JSON.stringify(estado);
+/** Guarda el personaje en sessionStorage, para pasar del creador a la hoja */
+export function guardar(datos = estado) {
+  const json = JSON.stringify(datos);
   sessionStorage.setItem('sm_personaje', json);
   return json;
 }

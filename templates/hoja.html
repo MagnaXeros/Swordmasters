@@ -28,7 +28,9 @@
   <main id="hoja" data-img="{{ url_for('static', filename='img/') }}" hidden>
     <!-- Los datos se escriben encima de la hoja oficial desde hoja.js -->
     <section class="pagina" id="pagina-1" aria-label="Hoja de personaje, página 1"><img alt="" id="fondo-1"></section>
-    <section class="pagina" id="pagina-2" aria-label="Hoja de personaje, página 2"><img alt="" src="{{ url_for('static', filename='img/hoja-2.png') }}"></section>
+    <section class="pagina" id="pagina-2" aria-label="Hoja de personaje, página 2"><img alt="" src="{{ url_for('static', filename='img/hoja-2.png') }}">
+      <div class="codigo">Datos para volver a abrir este personaje en el creador («Abrir PDF o JSON»): <span id="codigo-datos"></span></div>
+    </section>
     <section class="anexo" id="anexo">
       <img alt="Swordmasters" class="encabezado" src="{{ url_for('static', filename='img/encabezado.png') }}">
       <p class="anexo-nombre" id="anexo-nombre"></p>

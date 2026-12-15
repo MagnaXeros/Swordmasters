@@ -15,6 +15,20 @@
       <p>Creación de personaje</p>
     </header>
 
+    <!-- PERSONAJES GUARDADOS (guardados.js) -->
+    <div class="guardados">
+      <button class="btn btn-outline btn-sm" id="btn-nuevo">Nuevo</button>
+      <button class="btn btn-outline btn-sm" id="btn-guardar">Guardar</button>
+      <button class="btn btn-outline btn-sm" id="btn-mis-personajes" aria-expanded="false" aria-controls="guardados-panel">Mis personajes</button>
+      <button class="btn btn-outline btn-sm" id="btn-abrir-archivo">Abrir PDF o JSON</button>
+      <input type="file" id="inp-archivo" accept=".pdf,.json,application/pdf,application/json" hidden>
+      <span id="guardados-aviso" role="status"></span>
+      <div id="guardados-panel" hidden>
+        <ul id="lista-guardados"></ul>
+        <p class="dios-ayuda">Se guardan solo en este navegador. Para pasarlos a otro dispositivo, usá el PDF de la hoja.</p>
+      </div>
+    </div>
+
     <!-- NAV DE PASOS -->
     <nav class="steps-nav" aria-label="Pasos de creación">
       <button class="step-btn active">1. Pueblo</button>
@@ -60,8 +74,7 @@
       </div>
 
       <div class="nav-row">
-        <button class="btn btn-outline" id="btn-nuevo">Personaje nuevo</button>
-        <button class="btn btn-primary" data-goto="1">Siguiente: Características →</button>
+        <button class="btn btn-primary" data-goto="1" style="margin-left:auto">Siguiente: Características →</button>
       </div>
     </div>
 

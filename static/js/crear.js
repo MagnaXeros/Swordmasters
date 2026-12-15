@@ -5,7 +5,8 @@ import { estado, guardar, exportarJSON, calcularBase, calcularDerivados,
          costeHab, puntosHabGastados, calcularPuntosCultura,
          puntosCulturaGastados, TABLA_HAB, basePueblo, nivelBase, nivelHab,
          minCarac, chequeoTexto, MAGIAS, ARMA_PUEBLO, ARMA_ESCUDO4,
-         slotsIdioma, IDIOMAS_HAB, calcularModsVentajas, cargar, borrarGuardado } from './estado.js';
+         slotsIdioma, IDIOMAS_HAB, calcularModsVentajas, cargar } from './estado.js';
+import { iniciarGuardados, guardarEnLista } from './guardados.js';
 
 let DATOS = null;
 let puebloActual = null;
@@ -28,6 +29,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     iniciarMMR();
     if (cargar()) restaurarPersonaje();   // al volver desde la hoja
     conectarEventos();
+    iniciarGuardados(DATOS);
     irAPaso(0);
   } catch (e) {
     alert('Error al cargar los datos: ' + e.message);
@@ -1539,11 +1541,6 @@ function conectarEventos() {
     btn.addEventListener('click', () => irAPaso(i));
   });
 
-  document.getElementById('btn-nuevo')?.addEventListener('click', () => {
-    if (!confirm('¿Empezar un personaje nuevo? Se pierde el actual.')) return;
-    borrarGuardado();
-    window.location.reload();
-  });
   document.getElementById('btn-finalizar')?.addEventListener('click', finalizarPersonaje);
   document.getElementById('btn-exportar')?.addEventListener('click', exportarJSON);
 
@@ -1577,6 +1574,7 @@ function finalizarPersonaje() {
   if (!estado.nombre) { alert('Ingresá el nombre del personaje.'); return; }
   if (!estado.pueblo) { alert('Seleccioná un pueblo.'); return; }
   actualizarMMRTabs();   // descarta bendiciones que ya no correspondan
+  guardarEnLista();
   guardar();
   window.location.href = '/hoja';
 }

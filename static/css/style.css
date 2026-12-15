@@ -446,6 +446,16 @@ select option { background: var(--surface2); }
 .vd-item-costo .costo-desc { color: var(--muted); font-size: .72rem; }
 .vd-item-d20 { font-size: .7rem; color: var(--muted); font-family: 'Cinzel', serif; }
 
+/* ── PERSONAJES GUARDADOS ── */
+.guardados { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 18px; }
+#guardados-aviso { font-size: .88rem; font-style: italic; color: var(--ok); }
+#guardados-aviso.error { color: #d97c6a; }
+#guardados-panel { flex-basis: 100%; border: 1px solid var(--border); border-radius: 6px; padding: 10px 14px; }
+#guardados-panel[hidden] { display: none; }
+#lista-guardados { list-style: none; margin: 0; padding: 0; }
+#lista-guardados li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+#lista-guardados li span { flex: 1 1 200px; }
+
 /* ── SUBTÍTULOS DENTRO DE UNA TARJETA ── */
 .sub-titulo { font-family: 'Cinzel', serif; font-size: .8rem; letter-spacing: .05em; color: var(--muted); margin: 4px 0 8px; }
 
