@@ -446,6 +446,9 @@ select option { background: var(--surface2); }
 .vd-item-costo .costo-desc { color: var(--muted); font-size: .72rem; }
 .vd-item-d20 { font-size: .7rem; color: var(--muted); font-family: 'Cinzel', serif; }
 
+/* ── SUBTÍTULOS DENTRO DE UNA TARJETA ── */
+.sub-titulo { font-family: 'Cinzel', serif; font-size: .8rem; letter-spacing: .05em; color: var(--muted); margin: 4px 0 8px; }
+
 /* ── RELIGIÓN Y DIOS ── */
 .dios-ayuda { font-size: .8rem; color: var(--muted); font-style: italic; margin: 4px 0; }
 .dios-grupo { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }

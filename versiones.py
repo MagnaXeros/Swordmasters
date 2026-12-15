@@ -10,6 +10,13 @@ PROXIMA = {
 
 VERSIONES = [
     {
+        "version": "2.2.1", "fecha": "15/12/2026",
+        "titulo": "Tiradas más claras",
+        "cambios": [
+            "Los botones dicen qué se tira (vida o dinero) y por qué algunos pueblos suman 1d6 a la vida.",
+        ],
+    },
+    {
         "version": "2.2", "fecha": "15/12/2026",
         "titulo": "Religiones y dioses explicados",
         "cambios": [

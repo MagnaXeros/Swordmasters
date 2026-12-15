@@ -155,7 +155,8 @@ function renderPueblo() {
   }
   if (!infoCont) return; // no se pudo encontrar dónde insertar
   const btnPV = document.getElementById('btn-tirar-pv');
-  if (btnPV && estado.pvRoll === null) btnPV.textContent = puebloActual.dado_pv_extra ? 'Tirar 3d6 + 1d6' : 'Tirar 3d6';
+  if (btnPV && estado.pvRoll === null) btnPV.textContent = puebloActual.dado_pv_extra ? 'Tirar vida: 3d6 + 1d6' : 'Tirar vida: 3d6';
+  document.getElementById('pv-nota').textContent = puebloActual.dado_pv_extra ? `El 1d6 extra es por ser ${estado.pueblo}.` : '';
   const p        = puebloActual;
   const especial = p.especial || [];
 
@@ -292,10 +293,12 @@ function renderDinero() {
   if (!cont) return;
   const { dinero } = calcularDerivados(puebloActual, calcularModsVentajas());
   cont.innerHTML = `
+    <div class="sub-titulo">Dinero (monedas de plata)</div>
     <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
-      <button class="btn btn-outline btn-sm" id="btn-dinero" ${dinero === null ? '' : 'disabled'}>${dinero === null ? 'Tirar 10 + 4d6' : 'Tirada realizada'}</button>
+      <button class="btn btn-outline btn-sm" id="btn-dinero" ${dinero === null ? '' : 'disabled'}>${dinero === null ? 'Tirar dinero: 10 + 4d6' : 'Tirada realizada'}</button>
       <span class="font-cinzel text-gold" id="dinero-val">${dinero === null ? '' : dinero + ' monedas de plata'}</span>
     </div>
+    <div class="sub-titulo">Equipamiento (elegí una opción)</div>
     ${DATOS.equipamiento.map((t, i) => `
       <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:.88rem;cursor:pointer">
         <input type="radio" name="equipo" value="${i}" style="width:auto;margin-top:4px" ${estado.equipamiento === i ? 'checked' : ''}>
@@ -1471,7 +1474,7 @@ function actualizarDerivados() {
     : `${d.pvBase} + tirada`;
   setDeriv('der-pv',       pvStr);
   setDeriv('der-reaccion', d.reaccion || '—');
-  setDeriv('der-psangre',  d.psangre  || '—');
+  setDeriv('der-psangre',  estado.pvRoll ? d.psangre : `${d.pvBase} + tirada`);   // iguales a los PV
   setDeriv('der-esencia',  d.esencia  || 0);
   setDeriv('der-defmagia', d.defMagia ? `+${d.defMagia}${estado.fe >= 4 ? ' · arm. I' : ''}` : '—');
   setDeriv('der-re',       d.re);
