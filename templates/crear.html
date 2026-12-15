@@ -50,6 +50,7 @@
             <input type="number" id="inp-fe" min="2" max="4" value="3" />
           </div>
         </div>
+        <div id="religion-wrap" style="margin-top:10px"></div>
       </div>
 
       <!-- Info del pueblo (se rellena por JS) -->
@@ -59,8 +60,8 @@
       </div>
 
       <div class="nav-row">
-        <span></span>
-        <button class="btn btn-primary" data-goto="1">Siguente: Características →</button>
+        <button class="btn btn-outline" id="btn-nuevo">Personaje nuevo</button>
+        <button class="btn btn-primary" data-goto="1">Siguiente: Características →</button>
       </div>
     </div>
 
@@ -71,9 +72,9 @@
       <div class="card">
         <div class="card-title">Distribución de Características</div>
         <p class="text-muted" style="margin-bottom:14px;font-style:italic">
-          Distribuí todos los puntos de tu pueblo. Mínimo 1 por característica.
-          Las <span class="text-gold">★ destacadas</span> pueden llegar a 9;
-          las <span class="text-danger">penalizadas</span> hasta 6; el resto hasta 8.
+          Distribuí todos los puntos de tu pueblo. Todas van de 2 a 8.
+          Las <span class="text-gold">★ destacadas</span> van de 4 a 9 y cuestan menos;
+          las <span class="text-danger">penalizadas</span> cuestan más.
         </p>
 
         <div id="cont-caracts" class="carac-grid"></div>
@@ -91,7 +92,6 @@
             <div class="derivado-label">Puntos de Vida</div>
             <div class="derivado-val">
               <span id="der-pv">—</span>
-              <span style="font-size:.85rem;color:var(--muted)"> + tirada</span>
             </div>
             <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
               <button class="btn btn-outline" id="btn-tirar-pv" style="font-size:.75rem;padding:5px 10px">
@@ -113,14 +113,23 @@
             <div class="derivado-val" id="der-esencia">—</div>
           </div>
           <div class="derivado-item">
-            <div class="derivado-label">Defensa vs Magia</div>
+            <div class="derivado-label">Def. Pasiva vs Magia</div>
             <div class="derivado-val" id="der-defmagia">—</div>
           </div>
           <div class="derivado-item">
             <div class="derivado-label">Puntos de Rezo</div>
             <div class="derivado-val" id="der-rezo">—</div>
           </div>
+          <div class="derivado-item">
+            <div class="derivado-label">RE inicial</div>
+            <div class="derivado-val" id="der-re">—</div>
+          </div>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Dinero y equipamiento inicial</div>
+        <div id="dinero-wrap"></div>
       </div>
 
       <div class="nav-row">
@@ -160,7 +169,8 @@
       <div class="card">
         <div class="card-title">Habilidades Generales</div>
         <p class="text-muted" style="margin-bottom:8px;font-style:italic">
-          Las 3 habilidades del pueblo arrancan en nivel 5 gratis (se muestra <b style="color:var(--gold)">5+</b>). Los puntos extra se cobran desde nivel 5.
+          El nivel gratis se muestra en dorado (<b style="color:var(--gold)">5+</b>) y los puntos extra se cobran a partir de ahí.
+          Rezo da la mitad de su nivel en Conocimiento Religioso, Magia en Teoría de la Magia, y las armas en Esquivar y Combate sin Armas.
           Las habilidades con 📚 también se pueden subir con Puntos de Cultura.
         </p>
         <div class="pts-resumen" style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
@@ -279,6 +289,10 @@
             ✦ Rezo
             <span class="mmr-tab-why" id="tab-rezo-why"></span>
           </button>
+          <button class="mmr-tab" id="tab-canciones" data-mmr="canciones">
+            ♪ Canciones
+            <span class="mmr-tab-why" id="tab-canciones-why"></span>
+          </button>
         </div>
 
         <!-- Panel Magia -->
@@ -301,6 +315,9 @@
         <div class="mmr-panel" id="panel-rezo" style="display:none">
           <!-- Contenido generado por renderRezo() en crear.js -->
         </div>
+
+        <!-- Panel Canciones -->
+        <div class="mmr-panel" id="panel-canciones" style="display:none"></div>
       </div>
 
       <div class="nav-row">
@@ -308,6 +325,10 @@
         <button class="btn btn-primary" id="btn-finalizar">Ver hoja de personaje →</button>
       </div>
     </div>
+
+    <footer style="text-align:center;margin-top:24px;font-size:.85rem">
+      <a href="/versiones" class="text-muted">Versión {{ version }} · ver cambios</a>
+    </footer>
 
   </div><!-- /page-wrap -->
 

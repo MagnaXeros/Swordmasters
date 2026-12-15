@@ -46,7 +46,7 @@
     .fe-dot-circle{width:24px;height:24px;border:1.5px solid var(--border);border-radius:50%;background:rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;}
     .fe-dot-circle.active{background:var(--border);color:var(--parch);}
     .fe-dot-sub{font-size:.48rem;color:var(--muted);font-family:'Cinzel',serif;}
-    .derivados-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;}
+    .derivados-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px;}
     .deriv-item{text-align:center;}
     .deriv-label{font-family:'Cinzel',serif;font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;}
     .deriv-circle{width:36px;height:36px;border:1.5px solid var(--border);border-radius:50%;background:rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:.9rem;font-weight:700;margin:0 auto;}
@@ -73,6 +73,12 @@
     .hab-name{font-family:'IM Fell English',serif;font-size:.72rem;}
     .hab-val{font-family:'Cinzel',serif;font-size:.72rem;font-weight:700;text-align:center;}
     .hab-chq{font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;color:var(--ink2);}
+    .detalles{columns:2;column-gap:14px;}
+    .detalle{padding:3px 0;border-bottom:1px dotted #c9a84c44;}
+    #p-maestrias .detalle,#p-canciones .detalle{break-inside:avoid;}
+    .detalle b{font-family:'Cinzel',serif;font-size:.63rem;}
+    .detalle em{color:var(--muted);font-size:.55rem;}
+    .detalle p{font-size:.58rem;color:var(--muted);line-height:1.35;margin:0;}
     .hoja-bottom{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
     .spell-table{width:100%;border-collapse:collapse;font-size:.62rem;}
     .spell-table th{font-family:'Cinzel',serif;font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--border);padding:2px 3px;text-align:center;}
@@ -156,6 +162,7 @@
               <div class="fe-circles" id="fe-circles"></div>
             </div>
             <div class="derivados-row" style="margin-bottom:0">
+              <div class="deriv-item"><div class="deriv-label">RE</div><div class="deriv-circle" id="d-re">—</div></div>
               <div class="deriv-item"><div class="deriv-label">Reacción</div><div class="deriv-circle" id="d-reaccion">—</div></div>
               <div class="deriv-item"><div class="deriv-label">EM</div><div class="deriv-circle" id="d-esencia">—</div></div>
               <div class="deriv-item"><div class="deriv-label">Def. Magia</div><div class="deriv-circle" id="d-defmagia">—</div></div>
@@ -214,6 +221,16 @@
             </div>
           </div>
         </div>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px;">
+        <div class="sec-box">
+          <div class="sec-title">Religión</div>
+          <div id="p-creencia" style="font-size:.68rem;line-height:1.5">—</div>
+        </div>
+        <div class="sec-box">
+          <div class="sec-title">Dinero y equipo</div>
+          <div id="p-equipo" style="font-size:.64rem;line-height:1.45">—</div>
+        </div>
+        </div>
       </div>
     </div>
 
@@ -269,11 +286,21 @@
         </div>
         <div class="sec-title">Bendiciones</div>
         <div id="p-bendiciones" style="font-size:.68rem;">—</div>
-        <div style="margin-top:8px;">
-          <div class="sec-title">Maestrías</div>
-          <div id="p-maestrias" style="font-size:.68rem;">—</div>
-        </div>
       </div>
+    </div>
+
+    <!-- TEXTOS DE HECHIZOS, MAESTRÍAS Y CANCIONES -->
+    <div class="sec-box" id="sec-hechizos" style="margin-top:10px;">
+      <div class="sec-title">Textos de los hechizos</div>
+      <div id="p-hechizos" class="detalles"></div>
+    </div>
+    <div class="sec-box" id="sec-maestrias" style="margin-top:10px;">
+      <div class="sec-title">Maestrías</div>
+      <div id="p-maestrias" class="detalles"></div>
+    </div>
+    <div class="sec-box" id="sec-canciones" style="margin-top:10px;">
+      <div class="sec-title">Canciones</div>
+      <div id="p-canciones" class="detalles"></div>
     </div>
 
     <div class="hoja-footer">

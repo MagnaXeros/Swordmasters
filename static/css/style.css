@@ -49,6 +49,8 @@ h3 { font-size: 1.05rem; }
   margin: 0 auto;
   padding: 24px 16px 48px;
 }
+/* Si el panel de Pendientes cae sobre el contenido, dejar lugar para llegar a los botones */
+@media (max-width: 1540px) { .page-wrap { padding-bottom: 400px; } }
 
 /* ── HEADER ── */
 .site-header {
@@ -870,3 +872,20 @@ tr.hab-bloqueada .pts-input { background: var(--surface); cursor: not-allowed; }
   color: var(--gold-dim); margin: 8px 0 4px;
   padding-left: 4px; border-left: 2px solid var(--gold-dim);
 }
+
+/* Descripciones largas: se ven enteras al elegirlas o al pasar el mouse */
+.texto-corto { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hechizo-dif, .hechizo-dis { font-size: .78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+
+/* Texto de los hechizos */
+.ver-texto { background: none; border: 1px solid var(--border2); border-radius: 4px; color: var(--gold); font-family: 'Cinzel', serif; font-size: .68rem; padding: 3px 8px; cursor: pointer; min-width: 62px; }
+.ver-texto:hover { border-color: var(--gold); }
+.hechizo-item.bloqueado { opacity: 1; }
+.hechizo-item.bloqueado > :not(.ver-texto) { opacity: .35; }
+.hechizo-texto { margin: -2px 0 8px; padding: 10px 14px; border-left: 2px solid var(--gold-dim); font-size: .92rem; line-height: 1.5; }
+.hechizo-texto p { margin: 0 0 6px; }
+@media (max-width: 640px) { .hechizo-item { flex-wrap: wrap; } .hechizo-nombre { flex-basis: 100%; } }
+
+/* Registro de versiones */
+.version-lista { margin: 0; padding-left: 20px; }
+.version-lista li { margin-bottom: 5px; }

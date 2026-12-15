@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Swordmasters — Versiones</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="page-wrap" style="padding-bottom:48px">
+    <header class="site-header">
+      <h1>Swordmasters</h1>
+      <p>Registro de versiones</p>
+    </header>
+    <div class="card" id="proxima" style="border-style:dashed">
+      <div class="card-title">{{ proxima.titulo }}</div>
+      <ul class="version-lista">{% for c in proxima.cambios %}<li>{{ c }}</li>{% endfor %}</ul>
+    </div>
+    {% for v in versiones %}
+    <div class="card">
+      <div class="card-title">Versión {{ v.version }} · {{ v.fecha }}{% if loop.first %} · actual{% endif %}</div>
+      <p style="margin-bottom:8px">{{ v.titulo }}</p>
+      <ul class="version-lista">{% for c in v.cambios %}<li>{{ c }}</li>{% endfor %}</ul>
+    </div>
+    {% endfor %}
+    <a class="btn btn-outline" href="/" style="display:inline-block;text-decoration:none">← Volver al creador</a>
+  </div>
+</body>
+</html>

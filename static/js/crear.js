@@ -3,7 +3,9 @@ import { cargarDatos } from './api.js';
 import { estado, guardar, exportarJSON, calcularBase, calcularDerivados,
          tablaCarac, costePts, puntosCaracGastados,
          costeHab, puntosHabGastados, calcularPuntosCultura,
-         puntosCulturaGastados, TABLA_HAB } from './estado.js';
+         puntosCulturaGastados, TABLA_HAB, basePueblo, nivelBase, nivelHab,
+         minCarac, chequeoTexto, MAGIAS, ARMA_PUEBLO, ARMA_ESCUDO4,
+         slotsIdioma, IDIOMAS_HAB, calcularModsVentajas, cargar, borrarGuardado } from './estado.js';
 
 let DATOS = null;
 let puebloActual = null;
@@ -24,6 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     construirHabilidadesGenerales();
     construirVentajasDefectos();
     iniciarMMR();
+    if (cargar()) restaurarPersonaje();   // al volver desde la hoja
     conectarEventos();
     irAPaso(0);
   } catch (e) {
@@ -45,7 +48,6 @@ function onPuebloChange() {
   const nombre = document.getElementById('sel-pueblo').value;
   if (!nombre) return;
   estado.pueblo = nombre;
-  puebloActual  = DATOS.pueblos[nombre];
 
   // Reset primero — antes de cualquier render
   estado.habilidadesPueblo = [];
@@ -58,16 +60,81 @@ function onPuebloChange() {
   mmr.tipoMagia         = null;
   mmr.hechizosElegidos  = [];
   mmr.maestriasElegidas = {};
+  estado.especializaciones = {};
+  const comunes = DATOS.religionesPueblo[nombre] || [];
+  estado.religion          = comunes.length === 1 ? comunes[0] : null;
+  elegirDiosUnico();
+  estado.bendiciones       = [];
+  estado.canciones         = [];
+  estado.claseMago         = null;
+  estado.hechizoClase      = null;
+  // Costos, requisitos y prohibiciones de las ventajas dependen del pueblo
+  vd.ventajasElegidas      = [];
+  estado.ventajas          = [];
+  estado.ventajasOpc       = {};
+  estado.habViajero        = '';
 
-  // Inicializar características en 2
-  DATOS.caracteristicas.forEach(c => { estado.caracteristicas[c] = 2; });
+  // Inicializar características en su mínimo
+  DATOS.caracteristicas.forEach(c => { estado.caracteristicas[c] = minCarac(c, DATOS.pueblos[nombre]); });
+
+  // Si ya había tirado los PV, agregar el dado extra del nuevo pueblo
+  if (DATOS.pueblos[nombre].dado_pv_extra && estado.pvRoll !== null && estado.pvExtra === null) {
+    estado.pvExtra = Math.ceil(Math.random() * 6);
+  }
+
+  renderPueblo();
+}
+
+/** Reconstruye el wizard a partir de un personaje guardado */
+function restaurarPersonaje() {
+  if (!DATOS.pueblos[estado.pueblo]) return;
+  puebloActual = DATOS.pueblos[estado.pueblo];
+  document.getElementById('inp-nombre').value = estado.nombre || '';
+  document.getElementById('sel-pueblo').value = estado.pueblo;
+
+  vd.ventajasElegidas = (estado.ventajas || [])
+    .map(id => DATOS.ventajas.find(v => v.id === id)).filter(Boolean)
+    .map(v => ({ id: v.id, costoFinal: costoVentajaParaPueblo(v) }));
+  estado.defectos = (estado.defectos || []).filter(id => DATOS.defectos.some(d => d.id === id));
+  vd.defectosElegidos = estado.defectos
+    .map(id => ({ id, azar: (estado.defectosAzar || []).includes(id) }));
+
+  mmr.tipoMagia         = (estado.hechizos || [])[0]?.tipo || null;
+  mmr.hechizosElegidos  = (estado.hechizos || []).filter(h => !h.gratis
+    && listaHechizos(h.tipo).some(x => x.nombre === h.nombre));
+  // Descarta lo que no exista en el manual (personajes guardados con listas anteriores)
+  mmr.maestriasElegidas = Object.fromEntries(Object.entries(estado.maestrias || {}).map(([arma, ms]) =>
+    [arma, ms.filter(m => DATOS.maestrias.some(x => x.nombre === m.nombre && x.costo === m.costo && x.armas.includes(arma)))]));
+  estado.maestrias   = mmr.maestriasElegidas;
+  estado.bendiciones = (estado.bendiciones || []).filter(id => DATOS.bendiciones.some(b => b.id === id));
+  if (!DATOS.religiones[estado.religion]) { estado.religion = null; estado.dios = null; }
+
+  // Personajes guardados antes de que existieran los mínimos
+  DATOS.caracteristicas.forEach(c => {
+    estado.caracteristicas[c] = Math.max(minCarac(c, puebloActual), estado.caracteristicas[c] || 0);
+  });
+
+  // Primero los límites de Fe (dependen del pueblo y las ventajas), después el valor
+  const inpFe = document.getElementById('inp-fe');
+  inpFe.value = estado.fe || 3;
+  renderPueblo();
+  renderDefectos();
+}
+
+/** Dibuja todo lo que depende del pueblo, sin modificar las elecciones */
+function renderPueblo() {
+  const nombre = estado.pueblo;
+  puebloActual = DATOS.pueblos[nombre];
 
   // Render
+  construirHabilidadesGenerales();
   renderCaracteristicas();
   actualizarPtosHab();
   construirHabilidadesPueblo();
   actualizarDerivados();
   renderVentajas();
+  renderReligion();
+  renderDinero();
   actualizarPendientes();
 
   // Mostrar ficha completa del pueblo
@@ -87,6 +154,8 @@ function onPuebloChange() {
     }
   }
   if (!infoCont) return; // no se pudo encontrar dónde insertar
+  const btnPV = document.getElementById('btn-tirar-pv');
+  if (btnPV && estado.pvRoll === null) btnPV.textContent = puebloActual.dado_pv_extra ? 'Tirar 3d6 + 1d6' : 'Tirar 3d6';
   const p        = puebloActual;
   const especial = p.especial || [];
 
@@ -108,7 +177,7 @@ function onPuebloChange() {
         </div>
         <div class="pueblo-stat-box">
           <div class="pueblo-stat-label">Fe mínima</div>
-          <div class="pueblo-stat-val">${especial.find(e => e.includes('Fe mínima')) ? especial.find(e => e.includes('Fe mínima')).match(/\d/)?.[0] ?? '1' : '1'}</div>
+          <div class="pueblo-stat-val">${p.fe_min ?? 2}</div>
         </div>
       </div>
 
@@ -132,7 +201,7 @@ function onPuebloChange() {
       </div>
 
       <div class="pueblo-ficha-habs">
-        <div class="pueblo-hab-titulo">Habilidades del pueblo (elegís 3) — todas en nivel 5</div>
+        <div class="pueblo-hab-titulo">Habilidades del pueblo (elegís 3) — en nivel 5</div>
         <div class="pueblo-hab-chips">
           ${tieneArma ? `<span class="chip chip-arma">⚔ Tipo de Arma a Elegir</span>` : ''}
           ${habsPueblo.map(h => `<span class="chip chip-hab">${h}</span>`).join('')}
@@ -162,6 +231,74 @@ function onPuebloChange() {
   document.getElementById('info-pueblo-card').style.display = 'block';
 }
 
+// ── RELIGIÓN ──────────────────────────────────────────────────────────────────
+function elegirDiosUnico() {
+  const dioses = DATOS.religiones[estado.religion]?.dioses || [];
+  estado.dios = dioses.length === 1 ? dioses[0] : null;
+}
+
+/** Religión y dios principal (paso 1). Con Fe 3 o más es obligatorio elegir religión. */
+function renderReligion() {
+  const cont = document.getElementById('religion-wrap');
+  if (!cont || !puebloActual) return;
+  const comunes = DATOS.religionesPueblo[estado.pueblo] || [];
+  const otras   = Object.keys(DATOS.religiones).filter(r => !comunes.includes(r));
+  const op      = (v, actual) => `<option value="${v}" ${v === actual ? 'selected' : ''}>${v}</option>`;
+  const info    = DATOS.religiones[estado.religion];
+  cont.innerHTML = `
+    <div class="form-row">
+      <div class="form-group">
+        <label for="sel-religion">Religión${estado.fe >= 3 ? '' : ' (opcional con Fe 1–2)'}</label>
+        <select id="sel-religion"><option value="">— Elegí —</option>
+          <optgroup label="Comunes en tu pueblo">${comunes.map(r => op(r, estado.religion)).join('')}</optgroup>
+          <optgroup label="Otras (con una buena historia)">${otras.map(r => op(r, estado.religion)).join('')}</optgroup>
+        </select>
+      </div>
+      ${info?.dioses.length > 1 ? `<div class="form-group">
+        <label for="sel-dios">Dios principal</label>
+        <select id="sel-dios"><option value="">— Elegí —</option>${info.dioses.map(d => op(d, estado.dios)).join('')}</select>
+      </div>` : ''}
+    </div>
+    ${info ? `<p class="text-muted" style="font-style:italic;margin-top:6px">${info.descripcion}</p>` : ''}`;
+  document.getElementById('sel-religion').addEventListener('change', e => {
+    estado.religion = e.target.value || null;
+    elegirDiosUnico();
+    estado.bendiciones = [];
+    renderReligion();
+    actualizarPendientes();
+  });
+  document.getElementById('sel-dios')?.addEventListener('change', e => {
+    estado.dios = e.target.value || null;
+    actualizarPendientes();
+  });
+}
+
+// ── DINERO Y EQUIPAMIENTO ─────────────────────────────────────────────────────
+function renderDinero() {
+  const cont = document.getElementById('dinero-wrap');
+  if (!cont) return;
+  const { dinero } = calcularDerivados(puebloActual, calcularModsVentajas());
+  cont.innerHTML = `
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px">
+      <button class="btn btn-outline btn-sm" id="btn-dinero" ${dinero === null ? '' : 'disabled'}>${dinero === null ? 'Tirar 10 + 4d6' : 'Tirada realizada'}</button>
+      <span class="font-cinzel text-gold" id="dinero-val">${dinero === null ? '' : dinero + ' monedas de plata'}</span>
+    </div>
+    ${DATOS.equipamiento.map((t, i) => `
+      <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:.88rem;cursor:pointer">
+        <input type="radio" name="equipo" value="${i}" style="width:auto;margin-top:4px" ${estado.equipamiento === i ? 'checked' : ''}>
+        <span><b>Opción ${i + 1}.</b> ${t}</span></label>`).join('')}`;
+  document.getElementById('btn-dinero').addEventListener('click', () => {
+    if (estado.dineroRoll !== null) return;
+    estado.dineroRoll = [1,2,3,4].reduce(acc => acc + Math.ceil(Math.random() * 6), 0);
+    renderDinero();
+    actualizarPendientes();
+  });
+  cont.querySelectorAll('[name=equipo]').forEach(r => r.addEventListener('change', () => {
+    estado.equipamiento = parseInt(r.value);
+    actualizarPendientes();
+  }));
+}
+
 // ── CARACTERÍSTICAS ───────────────────────────────────────────────────────────
 function construirCaracteristicas() {
   const cont = document.getElementById('cont-caracts');
@@ -181,17 +318,22 @@ function construirCaracteristicas() {
   });
 }
 
+const caracLegendaria = () => estado.ventajas.includes('carac_legendaria')
+  ? DATOS.ventajas.find(v => v.id === 'carac_legendaria').opciones[estado.ventajasOpc.carac_legendaria]?.carac : null;
+
+/** Máximo al crear: 8, 9 las destacadas, 10 la elegida con Característica Legendaria */
+function maxCarac(nombre) {
+  if (nombre === caracLegendaria()) return 10;
+  return (puebloActual.destacadas || []).includes(nombre) ? 9 : 8;
+}
+
 function cambiarCaracteristica(nombre, dir) {
   if (!puebloActual) return;
   const tabla     = tablaCarac(nombre, puebloActual);
   const valActual = estado.caracteristicas[nombre] || 2;
-  const dest      = (puebloActual.destacadas  || []).includes(nombre);
-  const pen       = (puebloActual.penalizadas || []).includes(nombre);
   const valNuevo  = valActual + dir;
-
-  // Destacadas: max 9 — Resto: max 8 — Mínimo 2 para todas
-  const maxVal = dest ? 9 : 8;
-  if (valNuevo < 2 || valNuevo > maxVal) return;
+  const maxVal    = maxCarac(nombre);
+  if (valNuevo < minCarac(nombre, puebloActual) || valNuevo > maxVal) return;
 
   if (dir > 0) {
     const costoActual = tabla[valActual] ?? 0;
@@ -232,10 +374,10 @@ function renderCaracteristicas() {
     document.getElementById('cv_' + safeid(nombre)).textContent = val;
 
     const tabla    = tablaCarac(nombre, puebloActual);
-    const maxVal   = dest ? 9 : 8;
+    const maxVal   = maxCarac(nombre);
     const btnMinus = item.querySelector('button[data-dir="-1"]');
     const btnPlus  = item.querySelector('button[data-dir="1"]');
-    if (btnMinus) btnMinus.disabled = val <= 2;
+    if (btnMinus) btnMinus.disabled = val <= minCarac(nombre, puebloActual);
     if (btnPlus) {
       const costoActual    = tabla[val]   ?? 0;
       const costoSiguiente = tabla[val+1] ?? 9999;
@@ -255,11 +397,11 @@ function construirHabilidadesPueblo() {
   cont.innerHTML = '';
 
   puebloActual.habilidades_pueblo.forEach(nombre => {
-    const esArma  = nombre === 'Tipo de Arma a Elegir';
+    const esArma  = nombre === ARMA_PUEBLO || nombre === ARMA_ESCUDO4;
     const formula = esArma ? '— elegí un tipo de arma' : (DATOS.habilidades[nombre] || '');
 
     const div = document.createElement('div');
-    div.className = 'hab-check';
+    div.className = 'hab-check' + (estado.habilidadesPueblo.includes(nombre) ? ' selected' : '');
     div.dataset.hab = nombre;
     div.innerHTML = `
       <span class="check-box">✓</span>
@@ -269,27 +411,64 @@ function construirHabilidadesPueblo() {
     cont.appendChild(div);
   });
 
+  renderViajero(cont);
+
   // Select de arma según restricciones del pueblo
-  const armaDiv = document.getElementById('arma-select-wrap');
-  armaDiv.innerHTML = '';
-  if (puebloActual.habilidades_pueblo.includes('Tipo de Arma a Elegir')) {
-    const tiposDisp = tiposArmaParaPueblo();
-    const wrap = document.createElement('div');
-    wrap.className = 'arma-select';
-    wrap.id = 'arma-select-inner';
-    wrap.innerHTML = `<label>Tipo de arma:</label>
-      <select id="sel-arma">
-        <option value="">— Elegí —</option>
-        ${tiposDisp.map(a => `<option value="${a}">${a}</option>`).join('')}
-      </select>`;
-    armaDiv.appendChild(wrap);
-    document.getElementById('sel-arma').addEventListener('change', e => {
-      estado.armaElegida = e.target.value;
-      // Refrescar tabla de habilidades para mostrar nivel 5 del arma elegida
-      marcarEstrellasPueblo();
-      actualizarPendientes();
-    });
-  }
+  document.getElementById('arma-select-wrap').innerHTML = `
+    <div class="arma-select" id="arma-select-inner"><label>Tipo de arma:</label>
+      <select id="sel-arma"></select></div>`;
+  document.getElementById('sel-arma').addEventListener('change', e => {
+    estado.armaElegida = e.target.value;
+    // Refrescar tabla de habilidades para mostrar el nivel gratis del arma elegida
+    marcarEstrellasPueblo();
+    actualizarPendientes();
+  });
+  actualizarSelectArma();
+  document.getElementById('info-hab-pueblo').textContent =
+    `${estado.habilidadesPueblo.length} / 3 seleccionadas`;
+}
+
+/** Ventaja Viajero: una de las 3 principales puede ser de otro pueblo (no para tener dos de armas) */
+function renderViajero(cont) {
+  if (!estado.ventajas.includes('viajero')) return;
+  const propias = puebloActual.habilidades_pueblo;
+  const otras = [...new Set(Object.values(DATOS.pueblos).flatMap(p => p.habilidades_pueblo))]
+    .filter(h => !propias.includes(h) && ![ARMA_PUEBLO, ARMA_ESCUDO4].includes(h) && !(eligeArma() && ARMAS_TODAS.includes(h)))
+    .sort((a, b) => a.localeCompare(b));
+  const div = document.createElement('div');
+  div.className = 'hab-check' + (estado.habViajero ? ' selected' : '');
+  div.innerHTML = `<span class="check-box">✓</span><span class="hab-name">Viajero</span>
+    <select id="sel-viajero" style="flex:1;min-width:0"><option value="">— Habilidad de otro pueblo —</option>
+      ${otras.map(h => `<option value="${h}" ${h === estado.habViajero ? 'selected' : ''}>${h}</option>`).join('')}</select>`;
+  div.querySelector('select').addEventListener('change', e => {
+    quitarViajero();
+    if (e.target.value && estado.habilidadesPueblo.length < 3) {
+      estado.habViajero = e.target.value;
+      estado.habilidadesPueblo.push(e.target.value);
+    }
+    construirHabilidadesPueblo();
+    actualizarPendientes();
+  });
+  cont.appendChild(div);
+}
+
+function quitarViajero() {
+  estado.habilidadesPueblo = estado.habilidadesPueblo.filter(h => h !== estado.habViajero);
+  estado.habViajero = '';
+}
+
+const eligeArma = () => [ARMA_PUEBLO, ARMA_ESCUDO4].some(h => estado.habilidadesPueblo.includes(h));
+
+/** Muestra el select de arma si corresponde y descarta un arma que ya no sea válida */
+function actualizarSelectArma() {
+  const conEscudo = estado.habilidadesPueblo.includes(ARMA_ESCUDO4);
+  const tipos = tiposArmaParaPueblo().filter(a => !conEscudo || a !== 'Escudos');
+  if (!eligeArma() || !tipos.includes(estado.armaElegida)) estado.armaElegida = '';
+  const sel = document.getElementById('sel-arma');
+  sel.innerHTML = '<option value="">— Elegí —</option>'
+    + tipos.map(a => `<option value="${a}">${a}</option>`).join('');
+  sel.value = estado.armaElegida;
+  document.getElementById('arma-select-inner').classList.toggle('visible', eligeArma());
 }
 
 function tiposArmaParaPueblo() {
@@ -305,14 +484,14 @@ function toggleHabPueblo(nombre, el) {
     estado.habilidadesPueblo = estado.habilidadesPueblo.filter(h => h !== nombre);
     el.classList.remove('selected');
   } else {
+    // Las dos opciones de arma no pueden elegirse juntas
+    const deArmas = [ARMA_PUEBLO, ARMA_ESCUDO4].includes(nombre);
+    if (deArmas && (eligeArma() || ARMAS_TODAS.includes(estado.habViajero))) return;
     if (estado.habilidadesPueblo.length >= 3) return;
     estado.habilidadesPueblo.push(nombre);
     el.classList.add('selected');
   }
-  const armaInner = document.getElementById('arma-select-inner');
-  if (armaInner) {
-    armaInner.classList.toggle('visible', estado.habilidadesPueblo.includes('Tipo de Arma a Elegir'));
-  }
+  actualizarSelectArma();
   document.getElementById('info-hab-pueblo').textContent =
     `${estado.habilidadesPueblo.length} / 3 seleccionadas`;
   actualizarPendientes();
@@ -326,17 +505,14 @@ function construirHabilidadesGenerales() {
 
   Object.entries(DATOS.habilidades).forEach(([nombre, formula]) => {
     const esCultura = (DATOS.habilidadesCultura || []).includes(nombre);
-    const esIdioma  = nombre === 'Idioma';
+    const esIdioma  = IDIOMAS_HAB.includes(nombre);
     const tr = document.createElement('tr');
     tr.dataset.hab = nombre;
 
     // Especialización: idioma usa select especial, resto usa input texto
     const especCell = esIdioma
-      ? `<td id="idioma-select-cell">
-           <span style="font-size:.75rem;color:var(--muted);font-style:italic">Asignás puntos → elegís idioma</span>
-         </td>`
-      : `<td><input type="text" class="espec-input" placeholder="—" data-hab="${nombre}"
-             style="width:110px;padding:3px 6px;font-size:.82rem;" /></td>`;
+      ? `<td><div class="espec-cell"></div><div class="idioma-cell" data-hab="${nombre}"></div></td>`
+      : `<td class="espec-cell"></td>`;
 
     tr.innerHTML = `
       <td class="pueblo-star" id="star_${safeid(nombre)}"></td>
@@ -353,13 +529,19 @@ function construirHabilidadesGenerales() {
       <td style="text-align:center;font-size:.8rem;color:var(--muted)" id="costo_${safeid(nombre)}">—</td>
       <td class="formula-cell">${formula}</td>
       <td class="chequeo-val" id="chq_${safeid(nombre)}">—</td>`;
+    tr.querySelector('.pts-input').value = estado.habilidades[nombre] || 0;
     tbody.appendChild(tr);
   });
 
+  if (tbody.dataset.eventos) return;   // la tabla se redibuja, los eventos se conectan una vez
+  tbody.dataset.eventos = '1';
   tbody.addEventListener('input', e => {
     if (e.target.classList.contains('pts-input')) {
       const h         = e.target.dataset.hab;
-      const totalExtra= parseInt(e.target.value) || 0;
+      // Escribiendo a mano se podía pasar el límite (y salía gratis)
+      const pedido    = parseInt(e.target.value) || 0;
+      const totalExtra= Math.min(maxExtra(h), Math.max(0, pedido));
+      if (totalExtra !== pedido) e.target.value = totalExtra;
       estado.habilidades[h] = totalExtra;
 
       if (e.target.dataset.esCultura === 'true') {
@@ -373,15 +555,14 @@ function construirHabilidadesGenerales() {
       actualizarPtosHab();
       actualizarPtosCultura();
       actualizarExclusiones();
-      if (h === 'Idioma') renderIdiomaSelects();
+      if (IDIOMAS_HAB.includes(h)) renderIdiomaSelects();
+      // Estas dan niveles gratis en otras habilidades (Conoc. Religioso, Teoría, Esquivar…)
+      if (h === REZO || MAGIAS.includes(h) || ARMAS_TODAS.includes(h)) marcarEstrellasPueblo();
       // Refrescar MMR si cambian habilidades relevantes
       if (['Magia Blanca','Magia Negra','Magia Arcana','Rezo'].includes(h) ||
           obtenerArmasConMaestria().some(a => a.nombre === h)) {
         actualizarMMRTabs();
       }
-    }
-    if (e.target.classList.contains('espec-input')) {
-      estado.especializaciones[e.target.dataset.hab] = e.target.value;
     }
   });
 }
@@ -389,7 +570,7 @@ function construirHabilidadesGenerales() {
 /** Auto-reparte el total de niveles extra entre cultura (primero) y hab (resto) */
 function calcularCulturaAuto(nombre, totalExtra) {
   if (!puebloActual) return 0;
-  const puebloBase  = estado.habilidadesPueblo.includes(nombre) ? 5 : 0;
+  const puebloBase  = nivelBase(nombre);
   const sabid       = estado.caracteristicas['Sabiduría'] || 0;
   const mods        = calcularModsVentajas();
   const disponibles = calcularPuntosCultura(sabid, puebloActual.cultura_especial)
@@ -398,7 +579,7 @@ function calcularCulturaAuto(nombre, totalExtra) {
   // Puntos de cultura gastados en OTRAS habilidades (no la actual)
   const gastadosSinEsta = Object.entries(estado.cultura).reduce((acc, [h, c]) => {
     if (h === nombre || !c) return acc;
-    const base = estado.habilidadesPueblo.includes(h) ? 5 : 0;
+    const base = nivelBase(h);
     return acc + Math.max(0, (TABLA_HAB[base + c] ?? 0) - (TABLA_HAB[base] ?? 0));
   }, 0);
   const culturaRestante = disponibles - gastadosSinEsta;
@@ -414,12 +595,21 @@ function calcularCulturaAuto(nombre, totalExtra) {
 }
 
 // ── EXCLUSIONES MAGIA / REZO ──────────────────────────────────────────────────
-const MAGIAS = ['Magia Arcana', 'Magia Blanca', 'Magia Negra'];
 const REZO   = 'Rezo';
 
-function nivelHab(nombre) {
-  const base = estado.habilidadesPueblo.includes(nombre) ? 5 : 0;
-  return base + (estado.habilidades[nombre] || 0);
+/** Niveles extra que admite una habilidad: tope (8, o 9 con ciertas ventajas) menos la base del pueblo */
+function maxExtra(nombre) {
+  const mods = calcularModsVentajas();
+  let tope = 8;
+  if (nombre === REZO) tope = mods.rezo_max;
+  else if (MAGIAS.includes(nombre)) tope = Math.min(mods.magia_max, puebloActual?.magia_max ?? Infinity);
+  else if (ARMAS_TODAS.includes(nombre)) {
+    const otraEn = n => ARMAS_TODAS.some(a => a !== nombre && nivelHab(a) >= n);
+    // Maestro de Armas: un solo tipo de arma en 9. Athrian: uno solo en 8 o más.
+    if (HAB_COMBATE.includes(nombre) && mods.arma_max === 9 && !otraEn(9)) tope = 9;
+    if (puebloActual?.arma_alta_unica && otraEn(8)) tope = 7;
+  }
+  return Math.max(0, tope - nivelBase(nombre));
 }
 
 function actualizarExclusiones() {
@@ -466,66 +656,33 @@ function actualizarExclusiones() {
     }
   }
 }
-/** Genera los selects de idioma: uno por nivel asignado, excluyendo los del pueblo */
+/** Un idioma por cada habilidad Idioma (más uno en nivel 4 con Facilidad), sin repetir los del pueblo */
 function renderIdiomaSelects() {
-  const cell = document.getElementById('idioma-select-cell');
-  if (!cell) return;
+  const pd           = DATOS.idiomasPueblo?.[estado.pueblo] || {};
+  const sabidos      = [...(pd.nativos || []), ...(pd.conocidos || [])];
+  const slots        = slotsIdioma();
+  const elegidos     = estado.idiomasElegidos = Object.fromEntries(
+    slots.map(s => [s.key, estado.idiomasElegidos?.[s.key] || '']));
 
-  // Guard: si app.py no fue actualizado todavía
-  if (!DATOS.todosIdiomas || !DATOS.idiomasPueblo) {
-    cell.innerHTML = `<span style="font-size:.75rem;color:var(--danger)">⚠ Actualizá app.py para habilitar idiomas</span>`;
-    return;
-  }
-
-  const puebloData    = DATOS.idiomasPueblo?.[estado.pueblo] || {};
-  const idiomasPueblo = [...(puebloData.nativos||[]), ...(puebloData.conocidos||[])];
-  const disponibles   = (DATOS.todosIdiomas || []).filter(i => !idiomasPueblo.includes(i));
-
-  const totalNivel = (estado.habilidadesPueblo.includes('Idioma') ? 5 : 0)
-                   + (estado.habilidades['Idioma'] || 0);
-
-  if (totalNivel === 0) {
-    cell.innerHTML = `<span style="font-size:.75rem;color:var(--muted);font-style:italic">Asignás puntos → elegís idioma</span>`;
-    estado.idiomasElegidos = {};
-    return;
-  }
-
-  // 1 idioma nuevo por cada 3 niveles (mínimo 1)
-  const cantSlots = Math.max(1, Math.floor(totalNivel / 3));
-  if (!estado.idiomasElegidos) estado.idiomasElegidos = {};
-  const elegidos = estado.idiomasElegidos;
-
-  let html = `<div class="idioma-selects">`;
-  for (let i = 0; i < cantSlots; i++) {
-    const key = `idioma_${i}`;
-    const val = elegidos[key] || '';
-    html += `<select class="idioma-select" data-key="${key}"
-        style="font-size:.78rem;padding:2px 4px;margin:1px 0;width:130px">
-      <option value="">— Idioma ${i+1} —</option>
-      ${disponibles.map(id => `<option value="${id}" ${val===id?'selected':''}>${id}</option>`).join('')}
-    </select>`;
-  }
-  html += `</div>`;
-  if (idiomasPueblo.length) {
-    html += `<div style="font-size:.7rem;color:var(--muted);margin-top:3px">
-      Ya sabés: ${idiomasPueblo.map(i=>`<span style="color:var(--gold-dim)">${i}</span>`).join(', ')}
-    </div>`;
-  }
-  cell.innerHTML = html;
-
-  cell.querySelectorAll('.idioma-select').forEach(sel => {
-    sel.addEventListener('change', () => {
-      const otros = Object.entries(elegidos)
-        .filter(([k]) => k !== sel.dataset.key).map(([,v]) => v);
-      if (sel.value && otros.includes(sel.value)) {
-        alert(`Ya elegiste ${sel.value} en otro slot.`);
-        sel.value = elegidos[sel.dataset.key] || '';
-        return;
-      }
+  IDIOMAS_HAB.forEach((hab, i) => {
+    // Idioma 2 y 3 aparecen recién cuando el anterior tiene nivel
+    const fila = document.querySelector(`#tabla-habs tr[data-hab="${hab}"]`);
+    const cell = fila?.querySelector('.idioma-cell');
+    if (!cell) return;
+    fila.style.display = i === 0 || nivelHab(hab) > 0 || nivelHab(IDIOMAS_HAB[i - 1]) > 0 ? '' : 'none';
+    const propios = slots.filter(s => s.key === hab || s.key === hab + ' (Facilidad)');
+    cell.innerHTML = propios.map(s => {
+      const usados = Object.entries(elegidos).filter(([k]) => k !== s.key).map(([, v]) => v);
+      return `<select class="idioma-select" data-key="${s.key}" style="font-size:.78rem;padding:2px 4px;margin:1px 0;width:130px">
+        <option value="">— Idioma (nv ${s.nivel}) —</option>
+        ${DATOS.todosIdiomas.filter(x => !sabidos.includes(x) && !usados.includes(x))
+          .map(x => `<option value="${x}" ${elegidos[s.key] === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`;
+    }).join('') || `<span style="font-size:.75rem;color:var(--muted);font-style:italic">Ya sabés: ${sabidos.join(', ')}</span>`;
+    cell.querySelectorAll('select').forEach(sel => sel.addEventListener('change', () => {
       elegidos[sel.dataset.key] = sel.value;
-      estado.idiomasElegidos = elegidos;
+      renderIdiomaSelects();
       actualizarPendientes();
-    });
+    }));
   });
 }
 
@@ -567,7 +724,7 @@ function actualizarPtosCultura() {
 function actualizarCostoHab(nombre) {
   const cultExtra = estado.cultura[nombre] || 0;
   const habExtra  = Math.max(0, (estado.habilidades[nombre] || 0) - cultExtra);
-  const base      = estado.habilidadesPueblo.includes(nombre) ? 5 : 0;
+  const base      = nivelBase(nombre);
   const desde     = base + cultExtra;
   const hasta     = desde + habExtra;
   const costo     = Math.max(0, (TABLA_HAB[hasta] ?? 0) - (TABLA_HAB[desde] ?? 0));
@@ -575,46 +732,36 @@ function actualizarCostoHab(nombre) {
   if (el) el.textContent = costo > 0 ? costo + ' pts' : '—';
 }
 
-/** Muestra un select de especialización para habilidades de pueblo que lo tengan */
-function renderEspecSelect(nombre) {
-  const especs = DATOS.especializaciones?.[nombre];
-  if (!especs?.length) return;
-
-  // Buscar la celda de especialización en la fila de esta habilidad
-  const tr = document.querySelector(`tr[data-hab="${nombre}"]`);
-  if (!tr) return;
-  const especTd = tr.querySelector('.espec-input')?.closest('td');
-  if (!especTd) return;
-
-  // Si ya tiene un select, no recrear
-  if (especTd.querySelector('.espec-select')) return;
-
-  const val = estado.especializaciones[nombre] || '';
-  const sel = document.createElement('select');
-  sel.className = 'espec-select';
-  sel.style.cssText = 'font-size:.78rem;padding:2px 4px;width:130px';
-  sel.innerHTML = `<option value="">— Especialización —</option>`
-    + especs.map(e => `<option value="${e}" ${val===e?'selected':''}>${e}</option>`).join('');
-  sel.addEventListener('change', () => {
-    estado.especializaciones[nombre] = sel.value;
+/** Al crear el personaje solo las habilidades principales llevan Especialización (una cada una) */
+function renderEspecializaciones() {
+  Object.keys(DATOS.habilidades).forEach(nombre => {
+    const celda = document.querySelector(`tr[data-hab="${nombre}"] .espec-cell`);
+    if (!celda) return;
+    const especs = DATOS.especializaciones?.[nombre] || [];
+    // Con "arma 4 + escudos 4" hay una única Especialización en armas: va en el arma
+    const escudoSinEspec = nombre === 'Escudos' && estado.habilidadesPueblo.includes(ARMA_ESCUDO4);
+    if (!basePueblo(nombre) || escudoSinEspec || !especs.length) {
+      delete estado.especializaciones[nombre];
+      celda.innerHTML = IDIOMAS_HAB.includes(nombre) ? '' : '<span class="text-muted">—</span>';
+      return;
+    }
+    if (!especs.includes(estado.especializaciones[nombre])) delete estado.especializaciones[nombre];
+    const val = estado.especializaciones[nombre] || '';
+    celda.innerHTML = `<select class="espec-select" style="font-size:.78rem;padding:2px 4px;width:130px">
+      <option value="">— Especialización —</option>
+      ${especs.map(e => `<option value="${e}" ${val === e ? 'selected' : ''}>${e}</option>`).join('')}</select>`;
+    celda.querySelector('select').addEventListener('change', e => {
+      estado.especializaciones[nombre] = e.target.value;
+      if (IDIOMAS_HAB.includes(nombre)) renderIdiomaSelects();
+      actualizarPendientes();
+    });
   });
-
-  // Reemplazar el input de texto por el select
-  const inp = especTd.querySelector('.espec-input');
-  if (inp) inp.replaceWith(sel);
-  else especTd.appendChild(sel);
 }
 
 function actualizarChequeo(nombre) {
-  const formula    = DATOS.habilidades[nombre];
-  const baseStats  = calcularBase(formula, estado.caracteristicas);
-  const esArmaPueblo = estado.habilidadesPueblo.includes('Tipo de Arma a Elegir')
-                    && nombre === estado.armaElegida;
-  const puebloBase = (estado.habilidadesPueblo.includes(nombre) || esArmaPueblo) ? 5 : 0;
-  const totalExtra = estado.habilidades[nombre] || 0;
-  const total      = puebloBase + totalExtra;
-  const el         = document.getElementById('chq_' + safeid(nombre));
-  if (el) el.textContent = total > 0 ? baseStats + total : '—';
+  const nivel = nivelHab(nombre);
+  const el    = document.getElementById('chq_' + safeid(nombre));
+  if (el) el.textContent = nivel > 0 ? chequeoTexto(DATOS.habilidades[nombre], estado.caracteristicas, nivel) : '—';
 }
 
 function actualizarChequeos() { Object.keys(DATOS.habilidades).forEach(actualizarChequeo); }
@@ -623,7 +770,7 @@ function actualizarPtosHab() {
   if (!puebloActual) return;
   const mods         = calcularModsVentajas();
   const totalBase    = puebloActual.puntos_hab;
-  const gastados     = puntosHabGastados(estado.habilidadesPueblo);
+  const gastados     = puntosHabBaseGastados();
   const gastadosComb = puntosHabCombateGastados();
   const gastadosLibre= puntosHabLibreGastados();
   const resto        = totalBase - gastados;
@@ -631,12 +778,12 @@ function actualizarPtosHab() {
   let html = `Pts Habilidades: <span class="num ${resto < 0 ? 'danger' : ''}">${gastados}</span> / <span class="num">${totalBase}</span>`;
 
   if (mods.pts_hab_combate > 0) {
-    const restoComb = mods.pts_hab_combate - gastadosComb;
-    html += ` &nbsp;·&nbsp; <span style="color:#aabcd4">⚔ Combate: <span class="${restoComb < 0 ? 'danger' : ''}">${gastadosComb}</span>/${mods.pts_hab_combate}</span>`;
+    const usados = Math.min(gastadosComb, mods.pts_hab_combate);
+    html += ` &nbsp;·&nbsp; <span style="color:#aabcd4">⚔ Combate: ${usados}/${mods.pts_hab_combate}</span>`;
   }
   if (mods.pts_hab_libre > 0) {
-    const restoLibre = mods.pts_hab_libre - gastadosLibre;
-    html += ` &nbsp;·&nbsp; <span style="color:#9ac49a">🎯 Libre: <span class="${restoLibre < 0 ? 'danger' : ''}">${gastadosLibre}</span>/${mods.pts_hab_libre}</span>`;
+    const usados = Math.min(gastadosLibre, mods.pts_hab_libre);
+    html += ` &nbsp;·&nbsp; <span style="color:#9ac49a">🎯 Libre: ${usados}/${mods.pts_hab_libre}</span>`;
   }
 
   const el = document.getElementById('pts-hab-info');
@@ -645,31 +792,23 @@ function actualizarPtosHab() {
 }
 
 function marcarEstrellasPueblo() {
-  document.querySelectorAll('.pueblo-star').forEach(el => { el.textContent = ''; });
-  document.querySelectorAll('.nivel-pueblo-base').forEach(el => { el.style.display = 'none'; });
-  document.querySelectorAll('.pts-input').forEach(inp => {
-    inp.max   = 8;
-    inp.title = 'Niveles extra totales (máx. 8)';
-  });
-
-  // Lista efectiva: reemplaza 'Tipo de Arma a Elegir' por el arma real elegida
-  const habsEfectivas = estado.habilidadesPueblo.map(h =>
-    h === 'Tipo de Arma a Elegir' && estado.armaElegida ? estado.armaElegida : h
-  );
-
-  habsEfectivas.forEach(nombre => {
+  Object.keys(DATOS.habilidades).forEach(nombre => {
+    const base   = nivelBase(nombre);
     const starEl = document.getElementById('star_' + safeid(nombre));
-    if (starEl) starEl.textContent = '⭐';
+    if (starEl) starEl.textContent = basePueblo(nombre) ? '⭐' : '';
     const baseEl = document.getElementById('base_' + safeid(nombre));
-    if (baseEl) baseEl.style.display = 'inline';
-    const inp = document.querySelector(`.pts-input[data-hab="${nombre}"]`);
-    if (inp) {
-      inp.max   = 3;
-      inp.title = 'Niveles extra sobre el 5 de base (máx. 3 → total 8)';
-      if ((parseInt(inp.value) || 0) > 3) { inp.value = 3; estado.habilidades[nombre] = 3; }
+    if (baseEl) {
+      baseEl.textContent   = base + '+';
+      baseEl.style.display = base ? 'inline' : 'none';
+      baseEl.title = basePueblo(nombre) === base ? 'Nivel gratis del pueblo' : 'Nivel gratis: la mitad de la habilidad que la otorga';
     }
-    // Mostrar select de especialización si corresponde
-    renderEspecSelect(nombre);
+  });
+  renderEspecializaciones();
+
+  actualizarMaxHabilidades();
+  // El nivel gratis cambia cuánto cubre la Cultura
+  DATOS.habilidadesCultura.forEach(h => {
+    if (estado.habilidades[h]) estado.cultura[h] = calcularCulturaAuto(h, estado.habilidades[h]);
   });
 
   // Actualizar costos, chequeos y splits
@@ -698,8 +837,9 @@ function puntosVentajasGastados() {
   return vd.ventajasElegidas.reduce((acc, v) => acc + v.costoFinal, 0);
 }
 function costoVentajaParaPueblo(ventaja) {
-  if (!puebloActual) return ventaja.costo;
-  return ventaja.costo_pueblo?.[estado.pueblo] ?? ventaja.costo;
+  const descuento = ventaja.costo - (ventaja.costo_pueblo?.[estado.pueblo] ?? ventaja.costo);
+  const opcion    = ventaja.opciones?.[estado.ventajasOpc?.[ventaja.id] || 0];
+  return (opcion?.costo ?? ventaja.costo) - descuento;
 }
 
 // ── TABS ──────────────────────────────────────────────────────────────────────
@@ -729,11 +869,12 @@ function renderVentajas() {
   DATOS.ventajas.forEach(ventaja => {
     const costo     = costoVentajaParaPueblo(ventaja);
     const costoBase = ventaja.costo;
-    const descuento = costo < costoBase;
+    const descuento = ventaja.costo_pueblo?.[estado.pueblo] < costoBase;
     const noPuede   = ventajaNoPuede(ventaja);
 
     const div = document.createElement('div');
-    div.className = 'vd-item' + (noPuede ? ' bloqueado' : '');
+    const elegida = vd.ventajasElegidas.some(v => v.id === ventaja.id);
+    div.className = 'vd-item' + (elegida ? ' selected-v' : noPuede ? ' bloqueado' : '');
     div.dataset.id    = ventaja.id;
     div.dataset.costo = costo;
 
@@ -747,10 +888,57 @@ function renderVentajas() {
 
     div.addEventListener('click', () => toggleVentaja(ventaja.id, div));
     adjuntarTooltip(div, buildTooltipVentaja(ventaja));
+    if (elegida && ventaja.opciones) div.appendChild(selectOpcion(ventaja, costoBase - (ventaja.costo_pueblo?.[estado.pueblo] ?? costoBase)));
     cont.appendChild(div);
   });
 
   actualizarResumenPuntos();
+}
+
+/** Select para las ventajas que tienen versiones (distinto costo o una característica a elegir) */
+function selectOpcion(ventaja, descuento) {
+  const actual  = estado.ventajasOpc[ventaja.id];
+  const deCarac = !!ventaja.opciones[0].carac;
+  const sel = document.createElement('select');
+  sel.className = 'opcion-ventaja';
+  sel.style.cssText = 'margin-top:6px;width:100%;font-size:.78rem;padding:3px 5px';
+  sel.innerHTML = (deCarac ? '<option value="">— Elegí la característica —</option>' : '')
+    + ventaja.opciones.map((o, i) => `<option value="${i}">${deCarac ? o.efecto : `${o.costo - descuento} pts · ${o.efecto}`}</option>`).join('');
+  sel.value = actual ?? (deCarac ? '' : 0);
+  sel.addEventListener('click', e => e.stopPropagation());
+  sel.addEventListener('change', () => {
+    const elegida = vd.ventajasElegidas.find(v => v.id === ventaja.id);
+    const otras   = puntosVentajasGastados() - elegida.costoFinal;
+    if (sel.value === '') delete estado.ventajasOpc[ventaja.id];
+    else estado.ventajasOpc[ventaja.id] = parseInt(sel.value);
+    if (otras + costoVentajaParaPueblo(ventaja) > puntosVentajasDisponibles()) {
+      alert('No te alcanzan los puntos de ventaja para esa opción.');
+      if (actual === undefined) delete estado.ventajasOpc[ventaja.id]; else estado.ventajasOpc[ventaja.id] = actual;
+    }
+    elegida.costoFinal = costoVentajaParaPueblo(ventaja);
+    refrescarPorVentajas();
+  });
+  return sel;
+}
+
+/** Actualiza todo lo que depende de las ventajas elegidas */
+function refrescarPorVentajas() {
+  // Si ya no tiene Característica Legendaria, vuelve al máximo normal
+  DATOS.caracteristicas.forEach(c => {
+    estado.caracteristicas[c] = Math.min(maxCarac(c), estado.caracteristicas[c] || 2);
+  });
+  if (!estado.ventajas.includes('viajero')) quitarViajero();
+  renderCaracteristicas();
+  renderVentajas();
+  construirHabilidadesPueblo();
+  actualizarDerivados();
+  actualizarPtosHab();
+  actualizarPtosCultura();
+  actualizarFeInput();
+  actualizarMaxHabilidades();
+  renderEfectosVentajas();
+  renderDinero();
+  actualizarPendientes();
 }
 
 // ── RENDER DEFECTOS ───────────────────────────────────────────────────────────
@@ -760,7 +948,8 @@ function renderDefectos() {
 
   DATOS.defectos.forEach(defecto => {
     const div = document.createElement('div');
-    div.className = 'vd-item';
+    const elegido = vd.defectosElegidos.find(d => d.id === defecto.id);
+    div.className = 'vd-item' + (elegido ? ' selected-d' : '');
     div.dataset.id = defecto.id;
 
     div.innerHTML = `
@@ -772,7 +961,20 @@ function renderDefectos() {
     div.addEventListener('click', () => toggleDefecto(defecto.id, false, div));
     adjuntarTooltip(div, buildTooltipDefecto(defecto));
     cont.appendChild(div);
+    if (elegido?.azar) marcarAzar(div);
   });
+
+  // Solo se puede tener un defecto al azar
+  const btn = document.getElementById('btn-defecto-azar');
+  if (btn && vd.defectosElegidos.some(d => d.azar)) { btn.disabled = true; btn.title = 'Ya tenés un defecto al azar'; }
+}
+
+function marcarAzar(el) {
+  const tag = document.createElement('span');
+  tag.className = 'azar-tag';
+  tag.style.cssText = 'color:var(--gold);font-size:.7rem;margin-left:6px;font-family:Cinzel,serif';
+  tag.textContent = '[azar]';
+  el.querySelector('.vd-item-name').appendChild(tag);
 }
 
 // ── RESUMEN DE PUNTOS ─────────────────────────────────────────────────────────
@@ -834,11 +1036,8 @@ function ventajaNoPuede(ventaja) {
       if (val < req.valor) return true;
     }
     if (req.tipo === 'habilidad_min') {
-      const puebloBase  = estado.habilidadesPueblo.includes(req.habilidad) ? 5 : 0;
-      const extra       = estado.habilidades[req.habilidad] || 0;
-      const cultExtra   = estado.cultura[req.habilidad] || 0;
-      const nivelTotal  = puebloBase + extra + cultExtra;
-      if (nivelTotal < req.valor) return true;
+      // habilidades[] ya incluye los niveles pagados con Cultura
+      if (nivelHab(req.habilidad) < req.valor) return true;
     }
   }
   return false;
@@ -867,7 +1066,9 @@ function toggleDefecto(id, esAzar, el) {
     el?.classList.add('selected-d');
   }
   estado.defectos = vd.defectosElegidos.map(d => d.id);
+  estado.defectosAzar = vd.defectosElegidos.filter(d => d.azar).map(d => d.id);
   actualizarResumenPuntos();
+  actualizarPendientes();
 }
 
 function toggleVentaja(id, el) {
@@ -879,23 +1080,14 @@ function toggleVentaja(id, el) {
 
   if (idx >= 0) {
     vd.ventajasElegidas.splice(idx, 1);
-    el?.classList.remove('selected-v');
+    delete estado.ventajasOpc[id];
   } else {
     const gastados = puntosVentajasGastados();
     if (gastados + costoFinal > puntosVentajasDisponibles()) return;
     vd.ventajasElegidas.push({ id, costoFinal });
-    el?.classList.add('selected-v');
   }
   estado.ventajas = vd.ventajasElegidas.map(v => v.id);
-  actualizarResumenPuntos();
-  // Refrescar todo lo que depende de ventajas
-  actualizarDerivados();
-  actualizarPtosHab();
-  actualizarPtosCultura();
-  actualizarFeInput();
-  actualizarMaxHabilidades();
-  renderEfectosVentajas();
-  actualizarPendientes();
+  refrescarPorVentajas();
   if (idx < 0) notificarEfectoVentaja(id); // recién elegida
 }
 
@@ -920,6 +1112,10 @@ function notificarEfectoVentaja(id) {
     talentoso: {
       msg: '🎯 <b>Talentoso/a</b>: +4 pts de Habilidades (no-Sab, no-combate).<br>¿Querés ir a habilidades?',
       accion: () => irAPaso(3)
+    },
+    viajero: {
+      msg: '🧭 <b>Viajero</b>: una de tus 3 habilidades principales puede ser de otro pueblo.<br>¿Querés elegirla?',
+      accion: () => irAPaso(2)
     },
     estudioso: {
       msg: '📚 <b>Estudioso</b>: +4 Puntos de Cultura adicionales.<br>¿Querés ir a habilidades?',
@@ -950,62 +1146,44 @@ function mostrarToastVentaja(msg, accion) {
   _toastTimeout = setTimeout(cerrar, 8000);
 }
 
-let _rerollAzarUsado = false;
-
 function tirarDefectoAzar() {
   if (vd.defectosElegidos.length >= 2) { alert('Ya elegiste el máximo de 2 defectos.'); return; }
 
+  // Repite la tirada si sale uno ya elegido, o un 20 teniendo ya un defecto elegido
   const tirarUno = () => {
-    const n = Math.ceil(Math.random() * 20);
-    return DATOS.defectos.find(d => d.d20 === n) || null;
+    for (;;) {
+      const n = Math.ceil(Math.random() * 20);
+      const d = DATOS.defectos.find(x => x.d20 === n);
+      if (!d && !vd.defectosElegidos.length) return null;
+      if (d && !vd.defectosElegidos.some(x => x.id === d.id)) return d;
+    }
   };
 
   const defecto = tirarUno();
   if (!defecto) {
-    alert('Resultado especial (20): elegí un defecto manualmente de la lista.');
+    alert('Salió 20: elegí un defecto de la lista y volvé a tirar.');
     return;
   }
-  if (vd.defectosElegidos.find(d => d.id === defecto.id)) {
-    alert(`Tiraste "${defecto.nombre}", pero ya lo tenés elegido. Elegí otro manualmente.`);
-    return;
-  }
-
-  const puedeRetirar = !_rerollAzarUsado;
-  const msg = `🎲 Resultado: "${defecto.nombre}"\n\n${defecto.descripcion}\n\n` +
-    (puedeRetirar
-      ? 'OK = aceptar   ·   Cancelar = tirar una vez más (sin vuelta atrás)'
-      : 'Es tu última tirada. OK = aceptar   ·   Cancelar = no agregar defecto al azar');
-
-  if (confirm(msg)) {
+  if (confirm(`🎲 Resultado: "${defecto.nombre}"\n\n${defecto.descripcion}\n\n`
+      + 'OK = aceptar   ·   Cancelar = tirar otra vez (el segundo resultado es obligatorio)')) {
     _confirmarDefectoAzar(defecto);
-  } else if (puedeRetirar) {
-    _rerollAzarUsado = true;
-    const defecto2 = tirarUno();
-    if (!defecto2) {
-      alert('Resultado especial (20): elegí un defecto manualmente.');
-      return;
-    }
-    if (confirm(`🎲 Segunda tirada (última): "${defecto2.nombre}"\n\n${defecto2.descripcion}\n\nOK = aceptar   ·   Cancelar = no agregar defecto al azar`)) {
-      _confirmarDefectoAzar(defecto2);
-    }
+    return;
   }
+  let defecto2;
+  do { defecto2 = tirarUno(); } while (!defecto2);
+  alert(`🎲 Segunda tirada: "${defecto2.nombre}"\n\n${defecto2.descripcion}`);
+  _confirmarDefectoAzar(defecto2);
 }
 
 function _confirmarDefectoAzar(defecto) {
-  if (vd.defectosElegidos.find(d => d.id === defecto.id)) {
-    alert(`"${defecto.nombre}" ya lo tenés elegido. No se agregó.`); return;
-  }
   vd.defectosElegidos.push({ id: defecto.id, azar: true });
   estado.defectos = vd.defectosElegidos.map(d => d.id);
+  estado.defectosAzar = vd.defectosElegidos.filter(d => d.azar).map(d => d.id);
 
   const el = document.querySelector(`#cont-defectos .vd-item[data-id="${defecto.id}"]`);
   if (el) {
     el.classList.add('selected-d');
-    const tag = document.createElement('span');
-    tag.className = 'azar-tag';
-    tag.style.cssText = 'color:var(--gold);font-size:.7rem;margin-left:6px;font-family:Cinzel,serif';
-    tag.textContent = '[azar]';
-    el.querySelector('.vd-item-name').appendChild(tag);
+    marcarAzar(el);
   }
 
   // Deshabilitar el botón: solo se puede tener un defecto al azar
@@ -1013,6 +1191,7 @@ function _confirmarDefectoAzar(defecto) {
   if (btn) { btn.disabled = true; btn.title = 'Ya tenés un defecto al azar'; }
 
   actualizarResumenPuntos();
+  actualizarPendientes();
 }
 
 // ── TOOLTIPS ──────────────────────────────────────────────────────────────────
@@ -1053,7 +1232,7 @@ function posicionarTooltip(e) {
 function buildTooltipVentaja(ventaja) {
   const costo      = costoVentajaParaPueblo(ventaja);
   const costoBase  = ventaja.costo;
-  const descuento  = costo < costoBase;
+  const descuento  = ventaja.costo_pueblo?.[estado.pueblo] < costoBase;
   const noPuede    = ventajaNoPuede(ventaja);
   const requisitos = ventaja.requisitos || [];
 
@@ -1061,8 +1240,7 @@ function buildTooltipVentaja(ventaja) {
   const incumplidos = requisitos.filter(r => {
     if (r.tipo === 'carac_min') return (estado.caracteristicas[r.carac] || 0) < r.valor;
     if (r.tipo === 'habilidad_min') {
-      const pb = estado.habilidadesPueblo.includes(r.habilidad) ? 5 : 0;
-      return pb + (estado.habilidades[r.habilidad]||0) + (estado.cultura[r.habilidad]||0) < r.valor;
+      return nivelHab(r.habilidad) < r.valor;
     }
     if (r.tipo === 'pueblo_no_puede') return r.pueblos.includes(estado.pueblo);
     return false;
@@ -1090,6 +1268,10 @@ function buildTooltipVentaja(ventaja) {
   }
 
   html += `<div class="tt-desc">${ventaja.descripcion}</div>`;
+  if (ventaja.opciones && !ventaja.opciones[0].carac) {
+    html += `<div class="tt-section">Opciones</div>`
+      + ventaja.opciones.map(o => `<div style="font-size:.8rem">${o.costo - (costoBase - (ventaja.costo_pueblo?.[estado.pueblo] ?? costoBase))} pts · ${o.efecto}</div>`).join('');
+  }
 
   if (requisitos.length) {
     html += `<div class="tt-section">Requisitos</div><div class="tt-req-list">`;
@@ -1104,8 +1286,7 @@ function buildTooltipVentaja(ventaja) {
       } else if (r.tipo === 'carac_min_elegida') {
         html += `<div class="tt-req info"><span class="tt-req-icon">ℹ</span><span>${r.nota}</span></div>`;
       } else if (r.tipo === 'habilidad_min') {
-        const pb  = estado.habilidadesPueblo.includes(r.habilidad) ? 5 : 0;
-        const niv = pb + (estado.habilidades[r.habilidad]||0) + (estado.cultura[r.habilidad]||0);
+        const niv = nivelHab(r.habilidad);
         const ok  = niv >= r.valor;
         html += `<div class="tt-req ${ok ? 'ok' : 'warn'}">
           <span class="tt-req-icon">${ok ? '✓' : '✗'}</span>
@@ -1150,77 +1331,35 @@ const HAB_COMBATE = [
   'Armas de Filo de una Mano','Armas Pesadas de una Mano','Armas Pesadas de dos Manos',
   'Escudos',
 ];
+const ARMAS_TODAS = [...HAB_COMBATE, 'Combate sin Armas'];
 const HAB_NO_ELEGIBLES_TALENTOSO = [
-  ...HAB_COMBATE, 'Combate sin Armas', 'Esquivar', 'Asesinar/Noquear',
+  ...HAB_COMBATE, 'Combate sin Armas', 'Esquivar', 'Asesinar/Noquear', 'Medicina',
   'Magia Arcana','Magia Blanca','Magia Negra','Rezo',
   // habilidades de cultura (usan Sabiduría)
   'Conocimiento sobre Animales','Conocimiento Criaturas Fantásticas',
   'Conocimiento Religioso','Conocimiento sobre Dragones',
-  'Hierbas y Pociones','Historias y Leyendas','Idioma',
+  'Hierbas y Pociones','Historias y Leyendas','Idioma','Idioma 2','Idioma 3',
   'Leer y Escribir','Teoría de la Magia',
 ];
-
-function calcularModsVentajas() {
-  const ids = new Set(vd.ventajasElegidas.map(v => v.id));
-  const mods = {
-    fe_min:           2,   // mínimo normal
-    fe_max:           4,   // máximo normal
-    pts_hab_combate:  0,   // pts extra solo para combate (Maestro de Armas)
-    pts_hab_libre:    0,   // pts extra no-Sab no-combate (Talentoso)
-    pts_cultura:      0,   // pts extra de cultura (Estudioso)
-    pv_bonus:         0,
-    reaccion_bonus:   0,
-    vc1_bonus:        0,
-    vc2_bonus:        0,
-    esencia_bonus:    0,
-    rezo_max:         8,
-    magia_max:        8,
-    arma_max:         8,
-  };
-
-  if (ids.has('magia_sangre')) {
-    mods.fe_min     = 1;
-    mods.magia_max  = 9;
-    mods.esencia_bonus += 2;  // 4pts = +2; con 5pts = +4 (simplificamos a +2 base)
-  }
-  if (ids.has('bendecido_dioses')) {
-    mods.fe_max   = 5;
-    mods.rezo_max = 9;
-  }
-  if (ids.has('gigante')) {
-    mods.pv_bonus += 4;
-  }
-  if (ids.has('maestro_armas')) {
-    mods.pts_hab_combate += 3;
-    mods.arma_max = 9;
-  }
-  if (ids.has('talentoso')) {
-    mods.pts_hab_libre += 4;
-  }
-  if (ids.has('estudioso')) {
-    mods.pts_cultura += 4;
-  }
-  if (ids.has('reflejos_combate')) {
-    mods.reaccion_bonus += 1;
-  }
-  if (ids.has('resistencia_guerrero')) {
-    mods.vc1_bonus += 1;
-    mods.vc2_bonus += 2;
-  }
-
-  return mods;
-}
 
 function puntosHabCombateGastados() {
   return HAB_COMBATE.reduce((acc, h) => {
     const totalExtra = estado.habilidades[h] || 0;
     const cultExtra  = estado.cultura[h]     || 0;
     const habExtra   = Math.max(0, totalExtra - cultExtra);
-    const base       = estado.habilidadesPueblo.includes(h) ? 5 : 0;
+    const base       = nivelBase(h);
     const desde      = base + cultExtra;
     const hasta      = base + totalExtra;
     return acc + Math.max(0, (TABLA_HAB[hasta]??0) - (TABLA_HAB[desde]??0));
   }, 0);
+}
+
+/** Puntos que salen del total del pueblo: los de Maestro de Armas y Talentoso se usan primero */
+function puntosHabBaseGastados() {
+  const mods = calcularModsVentajas();
+  return puntosHabGastados()
+    - Math.min(mods.pts_hab_combate, puntosHabCombateGastados())
+    - Math.min(mods.pts_hab_libre,   puntosHabLibreGastados());
 }
 
 function puntosHabLibreGastados() {
@@ -1228,7 +1367,7 @@ function puntosHabLibreGastados() {
     if (!totalExtra) return acc;
     if (HAB_NO_ELEGIBLES_TALENTOSO.includes(h)) return acc;
     const cultExtra = estado.cultura[h] || 0;
-    const base      = estado.habilidadesPueblo.includes(h) ? 5 : 0;
+    const base      = nivelBase(h);
     const desde     = base + cultExtra;
     const hasta     = base + totalExtra;
     return acc + Math.max(0, (TABLA_HAB[hasta]??0) - (TABLA_HAB[desde]??0));
@@ -1242,12 +1381,13 @@ function renderEfectosVentajas() {
   const ids   = new Set(vd.ventajasElegidas.map(v => v.id));
   const items = [];
 
-  if (ids.has('magia_sangre'))       items.push('⚗ Fe mín 1 · Magia hasta nivel 9 · +2 Esencia Mágica');
+  if (ids.has('magia_sangre'))       items.push(`⚗ Fe mín 1 · Magia hasta nivel 9 · +${mods.esencia_bonus} Esencia Mágica · +2 Conocimiento`);
   if (ids.has('bendecido_dioses'))   items.push('✦ Fe máx 5 · Rezo hasta nivel 9');
   if (ids.has('gigante'))            items.push('💪 +4 Puntos de Vida');
   if (ids.has('maestro_armas'))      items.push('⚔ +3 pts para combate · un arma hasta nivel 9');
   if (ids.has('talentoso'))          items.push('🎯 +4 pts (no-Sab, no-combate)');
   if (ids.has('estudioso'))          items.push('📚 +4 Puntos de Cultura');
+  if (caracLegendaria())             items.push(`★ ${caracLegendaria()} puede llegar a 10`);
   if (ids.has('reflejos_combate'))   items.push('⚡ +1 Reacción');
   if (ids.has('resistencia_guerrero')) items.push('🛡 +1 VC1 · +2 VC2 en todas las localizaciones');
 
@@ -1266,13 +1406,8 @@ function actualizarFeInput() {
   if (!inp) return;
   const mods = calcularModsVentajas();
 
-  // Mínimo por pueblo (algunos tienen Fe mínima 2 o 3)
-  const especial    = puebloActual?.especial || [];
-  const feMInPueblo = especial.find(e => e.includes('Fe mínima')) ?
-    parseInt(especial.find(e => e.includes('Fe mínima')).match(/\d/)?.[0] ?? '2') : 2;
-
-  const ids = new Set(vd.ventajasElegidas.map(v => v.id));
-  const feMin = ids.has('magia_sangre') ? 1 : feMInPueblo;
+  // Lo normal es 2; Magia en la Sangre permite 1, salvo que el pueblo tenga un mínimo propio
+  const feMin = Math.max(mods.fe_min, puebloActual?.fe_min ?? 1);
   const feMax = mods.fe_max;
 
   inp.min = feMin;
@@ -1288,30 +1423,15 @@ function actualizarFeInput() {
 }
 
 function actualizarMaxHabilidades() {
-  const mods = calcularModsVentajas();
-
-  // Habilidades de pueblo efectivas (incluyendo arma elegida)
-  const habsEfectivas = new Set(estado.habilidadesPueblo.map(h =>
-    h === 'Tipo de Arma a Elegir' && estado.armaElegida ? estado.armaElegida : h
-  ));
-
-  // Rezo y Magias
-  ['Rezo'].forEach(h => {
-    const inp = document.querySelector(`.pts-input[data-hab="${h}"]`);
-    if (!inp) return;
-    if (habsEfectivas.has(h)) { inp.max = 3; return; }
-    inp.max = mods.rezo_max;
-  });
-  ['Magia Arcana','Magia Blanca','Magia Negra'].forEach(h => {
-    const inp = document.querySelector(`.pts-input[data-hab="${h}"]`);
-    if (inp) inp.max = mods.magia_max;
-  });
-  // Armas: Maestro de Armas sube el max a 9, pero NO para el arma de pueblo (ya está en 3 extra)
-  HAB_COMBATE.forEach(h => {
-    const inp = document.querySelector(`.pts-input[data-hab="${h}"]`);
-    if (!inp) return;
-    if (habsEfectivas.has(h)) return;  // arma de pueblo: max 3 extra, no tocar
-    inp.max = mods.arma_max;
+  document.querySelectorAll('.pts-input').forEach(inp => {
+    const h   = inp.dataset.hab;
+    const max = maxExtra(h);
+    inp.max = max;
+    if ((estado.habilidades[h] || 0) > max) {
+      inp.value = max;
+      estado.habilidades[h] = max;
+      if (inp.dataset.esCultura === 'true') estado.cultura[h] = calcularCulturaAuto(h, max);
+    }
   });
 }
 
@@ -1321,13 +1441,14 @@ function actualizarDerivados() {
   const d    = calcularDerivados(puebloActual, mods);
 
   const pvStr = estado.pvRoll
-    ? `${d.pv}${mods.pv_bonus ? ' (+'+mods.pv_bonus+' Gigante)' : ''} (${d.pvBase}+${estado.pvRoll})`
+    ? `${d.pv} (${d.pvBase}+${estado.pvRoll}${d.pvExtra ? '+' + d.pvExtra : ''}${mods.pv_bonus ? ', +' + mods.pv_bonus + ' Gigante' : ''}; máx. ${d.pvMax + mods.pv_bonus})`
     : `${d.pvBase} + tirada`;
   setDeriv('der-pv',       pvStr);
   setDeriv('der-reaccion', d.reaccion || '—');
   setDeriv('der-psangre',  d.psangre  || '—');
   setDeriv('der-esencia',  d.esencia  || 0);
-  setDeriv('der-defmagia', d.defMagia || '—');
+  setDeriv('der-defmagia', d.defMagia ? `+${d.defMagia}${estado.fe >= 4 ? ' · arm. I' : ''}` : '—');
+  setDeriv('der-re',       d.re);
   setDeriv('der-rezo',     d.ptosRezo || '—');
   setDeriv('der-pvmax',    d.pvMax    || '—');
 
@@ -1343,7 +1464,7 @@ function setDeriv(id, val) {
 
 // ── NAVEGACIÓN ────────────────────────────────────────────────────────────────
 function conectarEventos() {
-  document.getElementById('sel-pueblo').addEventListener('change', onPuebloChange);
+  document.getElementById('sel-pueblo').addEventListener('change', () => onPuebloChange());
   document.getElementById('inp-nombre').addEventListener('input', e => { estado.nombre = e.target.value; });
   document.getElementById('btn-nombre-azar')?.addEventListener('click', () => {
     if (!estado.pueblo) { alert('Elegí un pueblo primero'); return; }
@@ -1352,6 +1473,7 @@ function conectarEventos() {
   document.getElementById('inp-fe').addEventListener('change', e => {
     estado.fe = parseInt(e.target.value) || 3;
     actualizarDerivados();
+    renderReligion();
   });
 
   const btnPV = document.getElementById('btn-tirar-pv');
@@ -1363,39 +1485,17 @@ function conectarEventos() {
       const resEl = document.getElementById('pv-resultado');
       if (resEl) { resEl.textContent = estado.pvRoll; resEl.style.color = 'var(--gold-glow)'; }
     }
-    btnPV.addEventListener('click', function onPrimeraTirada() {
+    btnPV.addEventListener('click', () => {
       if (estado.pvRoll !== null) return; // ya tiró
       const dado = () => Math.ceil(Math.random() * 6);
       const suma = dado() + dado() + dado();
+      if (puebloActual?.dado_pv_extra && estado.pvExtra === null) estado.pvExtra = dado();
+      estado.pvRoll = suma;
       const resEl = document.getElementById('pv-resultado');
-      if (suma < 10) {
-        // Resultado bajo — ofrecer re-tirada
-        estado.pvRoll = suma;
-        if (resEl) { resEl.textContent = suma + ' (< 10)'; resEl.style.color = 'var(--danger)'; }
-        btnPV.textContent = '🎲 Re-tirar (última vez)';
-        btnPV.style.borderColor = 'var(--gold)';
-        actualizarDerivados();
-        btnPV.removeEventListener('click', onPrimeraTirada);
-        btnPV.addEventListener('click', function onRetirada() {
-          const suma2 = dado() + dado() + dado();
-          estado.pvRoll = suma2;
-          if (resEl) { resEl.textContent = suma2; resEl.style.color = 'var(--gold-glow)'; }
-          btnPV.disabled = true;
-          btnPV.textContent = 'Tirada realizada';
-          actualizarDerivados();
-          actualizarPendientes();
-          btnPV.removeEventListener('click', onRetirada);
-        }, { once: true });
-      } else {
-        // Resultado OK — bloquear
-        estado.pvRoll = suma;
-        if (resEl) { resEl.textContent = suma; resEl.style.color = 'var(--gold-glow)'; }
-        btnPV.disabled = true;
-        btnPV.textContent = 'Tirada realizada';
-        actualizarDerivados();
-        actualizarPendientes();
-        btnPV.removeEventListener('click', onPrimeraTirada);
-      }
+      if (resEl) { resEl.textContent = suma; resEl.style.color = 'var(--gold-glow)'; }
+      btnPV.disabled = true;
+      btnPV.textContent = 'Tirada realizada';
+      actualizarDerivados();
     });
   }
 
@@ -1410,6 +1510,11 @@ function conectarEventos() {
     btn.addEventListener('click', () => irAPaso(i));
   });
 
+  document.getElementById('btn-nuevo')?.addEventListener('click', () => {
+    if (!confirm('¿Empezar un personaje nuevo? Se pierde el actual.')) return;
+    borrarGuardado();
+    window.location.reload();
+  });
   document.getElementById('btn-finalizar')?.addEventListener('click', finalizarPersonaje);
   document.getElementById('btn-exportar')?.addEventListener('click', exportarJSON);
 
@@ -1428,6 +1533,7 @@ function irAPaso(n) {
     b.classList.toggle('active', i === n);
     b.classList.toggle('done', i < n);
   });
+  if (n === 1) actualizarDerivados();   // Rezo y ventajas pueden haber cambiado
   if (n === 3) {
     marcarEstrellasPueblo(); actualizarChequeos(); actualizarPtosHab();
     actualizarTodosLosSplits(); actualizarPtosCultura();
@@ -1441,6 +1547,7 @@ function irAPaso(n) {
 function finalizarPersonaje() {
   if (!estado.nombre) { alert('Ingresá el nombre del personaje.'); return; }
   if (!estado.pueblo) { alert('Seleccioná un pueblo.'); return; }
+  actualizarMMRTabs();   // descarta bendiciones que ya no correspondan
   guardar();
   window.location.href = '/hoja';
 }
@@ -1466,7 +1573,7 @@ function actualizarPendientes() {
     if (n < 3) items.push({ tipo:'warn', icon:'⭐', texto: `Habilidades de pueblo: <b>${n}/3</b> elegidas`, paso: 2 });
 
     // Arma no elegida
-    if (estado.habilidadesPueblo.includes('Tipo de Arma a Elegir') && !estado.armaElegida) {
+    if (eligeArma() && !estado.armaElegida) {
       items.push({ tipo:'warn', icon:'⚔', texto:'No elegiste el <b>tipo de arma</b> del pueblo', paso: 2 });
     }
 
@@ -1477,7 +1584,7 @@ function actualizarPendientes() {
     if (sobrCarac > 0) items.push({ tipo:'warn', icon:'💪', texto:`Características: <b>${sobrCarac} pts sin gastar</b>`, paso: 1 });
 
     // ── 4. Habilidades base ──
-    const gastHab  = puntosHabGastados(estado.habilidadesPueblo);
+    const gastHab  = puntosHabBaseGastados();
     const sobrHab  = puebloActual.puntos_hab - gastHab;
     if (sobrHab > 0) items.push({ tipo:'warn', icon:'📖', texto:`Habilidades: <b>${sobrHab} pts sin gastar</b>`, paso: 3 });
 
@@ -1514,15 +1621,46 @@ function actualizarPendientes() {
       items.push({ tipo:'warn', icon:'✦', texto:`Ventajas: <b>${sobrVent} pts sin gastar</b>`, paso: 4 });
     }
 
-    // ── idiomas sin elegir ──
-    if ((estado.habilidades['Idioma'] || 0) > 0 || estado.habilidadesPueblo.includes('Idioma')) {
-      const totalNivel = (estado.habilidadesPueblo.includes('Idioma') ? 5 : 0) + (estado.habilidades['Idioma'] || 0);
-      const cantSlots  = Math.max(1, Math.floor(totalNivel / 3));
-      const elegidos   = Object.values(estado.idiomasElegidos || {}).filter(Boolean);
-      if (elegidos.length < cantSlots) {
-        items.push({ tipo:'warn', icon:'🗣', texto:`Idioma: faltan elegir <b>${cantSlots - elegidos.length} idioma(s)</b>`, paso: 3 });
-      }
+    // ── Puntos de Vida, Especializaciones y Fe ──
+    if (estado.pvRoll === null) items.push({ tipo:'warn', icon:'🎲', texto:'No tiraste los <b>Puntos de Vida</b>', paso: 1 });
+    if (estado.dineroRoll === null)   items.push({ tipo:'warn', icon:'💰', texto:'No tiraste el <b>dinero inicial</b>', paso: 1 });
+    if (estado.equipamiento === null) items.push({ tipo:'warn', icon:'🎒', texto:'No elegiste el <b>equipamiento inicial</b>', paso: 1 });
+    if (estado.ventajas.includes('carac_legendaria')) {
+      const c = caracLegendaria();
+      if (!c) items.push({ tipo:'warn', icon:'★', texto:'Característica Legendaria: falta <b>elegir cuál</b>', paso: 4 });
+      else if (estado.caracteristicas[c] < 7) items.push({ tipo:'error', icon:'⚠', texto:`Característica Legendaria: <b>${c}</b> necesita 7 o más`, paso: 1 });
     }
+    if (estado.ventajas.includes('viajero') && !estado.habViajero) items.push({ tipo:'warn', icon:'🧭', texto:'Viajero: falta elegir la <b>habilidad de otro pueblo</b>', paso: 2 });
+    const sinEspec = Object.keys(DATOS.especializaciones).filter(h => basePueblo(h) && !estado.especializaciones[h]
+      && !(h === 'Escudos' && estado.habilidadesPueblo.includes(ARMA_ESCUDO4)));
+    if (sinEspec.length) items.push({ tipo:'warn', icon:'⭐', texto:`Especialización sin elegir: <b>${sinEspec.join(', ')}</b>`, paso: 3 });
+    if (nivelHab(REZO) > 0 && estado.fe < 4) items.push({ tipo:'error', icon:'⚠', texto:'Rezo solo tiene efecto con <b>Fe 4 o 5</b>', paso: 0 });
+    if (MAGIAS.some(m => nivelHab(m) > 0)) {
+      if (estado.fe > 3)        items.push({ tipo:'error', icon:'⚠', texto:'Para usar Magia hace falta <b>Fe 3 o menos</b>', paso: 0 });
+      else if (estado.fe === 3) items.push({ tipo:'warn',  icon:'⚠', texto:'Con <b>Fe 3</b> solo podés usar hechizos de nivel 1 y 2', paso: 0 });
+    }
+    const rezoEspec = estado.especializaciones[REZO];
+    if (rezoEspec === 'Sed de Combate' && estado.dios && !['Blodgur','Ors','Hugrr'].includes(estado.dios)) {
+      items.push({ tipo:'error', icon:'⚠', texto:'<b>Sed de Combate</b> es solo para Blodgur, Ors y Hugrr', paso: 3 });
+    }
+
+    // ── Canciones ──
+    const faltanCanc = maxCanciones() - estado.canciones.length;
+    if (faltanCanc > 0) items.push({ tipo:'warn', icon:'🎵', texto:`Música: faltan elegir <b>${faltanCanc} canción(es)</b>`, paso: 5 });
+
+    // ── Religión ──
+    if (estado.fe >= 3 && !estado.religion) items.push({ tipo:'warn', icon:'🙏', texto:'Con Fe 3 o más hay que elegir una <b>religión</b>', paso: 0 });
+    else if (nivelHab(REZO) > 0 && estado.religion && !estado.dios) items.push({ tipo:'warn', icon:'🙏', texto:'Rezo: falta elegir el <b>dios principal</b>', paso: 0 });
+
+    // ── Rezo: bendiciones ──
+    if (nivelHab(REZO) >= 5) {
+      const faltan = maxBendiciones() - (estado.bendiciones || []).length;
+      if (estado.religion && faltan > 0) items.push({ tipo:'warn', icon:'🙏', texto:`Rezo: faltan elegir <b>${faltan} bendición(es)</b>`, paso: 5 });
+    }
+
+    // ── idiomas sin elegir ──
+    const sinIdioma = slotsIdioma().filter(s => !estado.idiomasElegidos?.[s.key]).length;
+    if (sinIdioma) items.push({ tipo:'warn', icon:'🗣', texto:`Idioma: faltan elegir <b>${sinIdioma} idioma(s)</b>`, paso: 3 });
     if (sobrCarac < 0) items.push({ tipo:'error', icon:'⚠', texto:`Características excedidas por <b>${-sobrCarac} pts</b>`, paso: 1 });
     if ((puebloActual.puntos_hab - gastHab) < 0) items.push({ tipo:'error', icon:'⚠', texto:`Habilidades excedidas por <b>${gastHab - puebloActual.puntos_hab} pts</b>`, paso: 3 });
     if (gastVent > dispVent) items.push({ tipo:'error', icon:'⚠', texto:`Ventajas excedidas por <b>${gastVent - dispVent} pts</b>`, paso: 4 });
@@ -1587,10 +1725,15 @@ function actualizarMMRTabs() {
   } else {
     tabMagia.disabled = true;
     whyMagia.textContent = 'necesitás puntos en Magia';
+    mmr.tipoMagia = null; mmr.hechizosElegidos = []; estado.hechizos = [];
+    estado.claseMago = null; estado.hechizoClase = null;
   }
 
   // ── Maestrías ──
   const armasConMaestria = obtenerArmasConMaestria();
+  Object.keys(mmr.maestriasElegidas).forEach(a => {
+    if (!armasConMaestria.some(x => x.nombre === a)) delete mmr.maestriasElegidas[a];
+  });
   const tabMaestrias = document.getElementById('tab-maestrias');
   const whyMaestrias = document.getElementById('tab-maestrias-why');
 
@@ -1600,7 +1743,7 @@ function actualizarMMRTabs() {
     renderMaestrias(armasConMaestria);
   } else {
     tabMaestrias.disabled = true;
-    whyMaestrias.textContent = 'necesitás un arma de pueblo nivel 7+';
+    whyMaestrias.textContent = 'necesitás un arma en nivel 7+';
   }
 
   // ── Rezo ──
@@ -1609,12 +1752,20 @@ function actualizarMMRTabs() {
   const whyRezo = document.getElementById('tab-rezo-why');
   tabRezo.disabled = !tieneRezo;
   whyRezo.textContent = tieneRezo ? '' : 'necesitás Rezo nivel 5+';
+  renderRezo();
+
+  // ── Canciones ──
+  const tieneMusica = maxCanciones() > 0;
+  document.getElementById('tab-canciones').disabled = !tieneMusica;
+  document.getElementById('tab-canciones-why').textContent = tieneMusica ? '' : 'necesitás Música nivel 3+';
+  renderCanciones();
 
   // Activar primer tab disponible
   const anyActive = document.querySelector('.mmr-tab.active:not([disabled])');
   if (!anyActive) {
     const first = document.querySelector('.mmr-tab:not([disabled])');
-    first?.click();
+    if (first) first.click();
+    else document.querySelectorAll('.mmr-panel').forEach(p => p.style.display = 'none');
   }
 }
 
@@ -1624,118 +1775,242 @@ function obtenerArmasConMaestria() {
     'Armas de Filo de una Mano','Armas Pesadas de una Mano','Armas Pesadas de dos Manos',
     'Combate sin Armas','Escudos'];
 
-  // Arma elegida del pueblo
-  if (estado.armaElegida) {
-    const nivel = 5 + (estado.habilidades[estado.armaElegida] || 0);
-    if (nivel >= 7) armas.push({ nombre: estado.armaElegida, nivel });
-  }
-  // Armas con puntos propios
   ARMAS_COMBAT.forEach(h => {
-    const nivel = (estado.habilidades[h] || 0);
-    if (nivel >= 7 && !armas.find(a => a.nombre === h)) armas.push({ nombre: h, nivel });
+    const nivel = nivelHab(h);
+    if (nivel >= 7) armas.push({ nombre: h, nivel });
   });
   return armas;
 }
 
 // ── RENDER MAGIA ──────────────────────────────────────────────────────────────
+const hechizosAbiertos = new Set();   // textos desplegados (la lista se redibuja al elegir)
+
+/** Texto completo del manual, con EM y dificultad cuando dependen del caso */
+function textoHechizo(h) {
+  return [h.em_texto && `EM: ${h.em_texto}.`, h.dificultad_texto && `Dificultad: ${h.dificultad_texto}.`, h.preparacion && `Preparación: ${h.preparacion}.`, ...h.texto.split('\n')]
+    .filter(Boolean).map(p => `<p>${p}</p>`).join('');
+}
+
+/** Agrega el botón que despliega el texto debajo del hechizo */
+function agregarTexto(div, hechizo) {
+  const clave = mmr.tipoMagia + hechizo.nombre;
+  const btn   = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'ver-texto';
+  const texto = document.createElement('div');
+  texto.className = 'hechizo-texto';
+  texto.innerHTML = textoHechizo(hechizo);
+  const pintar = () => {
+    const abierto = hechizosAbiertos.has(clave);
+    texto.hidden = !abierto;
+    btn.textContent = abierto ? 'Ocultar' : 'Leer';
+    btn.setAttribute('aria-expanded', abierto);
+  };
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    hechizosAbiertos.has(clave) ? hechizosAbiertos.delete(clave) : hechizosAbiertos.add(clave);
+    pintar();
+  });
+  pintar();
+  div.appendChild(btn);
+  div.after(texto);
+}
+
+const COSTO_CLASE = 3;   // Puntos de Conocimiento
+const listaHechizos = tipo => DATOS['hechizos' + capitalize(tipo || 'blanca')] || [];
+const claseActual   = () => DATOS.clasesMago.find(c => c.id === estado.claseMago);
+
+/** Hechizos que la clase de mago da sin gastar Puntos de Conocimiento */
+function hechizosDeClase() {
+  const clase = claseActual();
+  if (!clase) return [];
+  const nombres = [...(clase.gratis?.[mmr.tipoMagia] || [])];
+  if (clase.elegir?.[mmr.tipoMagia]?.includes(estado.hechizoClase)) nombres.push(estado.hechizoClase);
+  return nombres.map(n => [...(clase.propios || []), ...listaHechizos(mmr.tipoMagia)].find(h => h.nombre === n))
+    .filter(Boolean).map(h => ({ ...fichaHechizo(h), gratis: true }));
+}
+
+function fichaHechizo(h) {
+  const { extra } = requisitoArcano(h);
+  return { nombre: h.nombre, nivel: h.nivel, em: h.em, disimulo: h.disimulo, tipo: mmr.tipoMagia,
+           dificultad: !extra ? h.dificultad : h.dificultad === '*' ? `* +${extra}`
+             : String((parseInt(h.dificultad) || 0) + extra) };
+}
+
+/**
+ * Los hechizos arcanos piden un mínimo en otra habilidad. Lo que falte se suma a la Dificultad;
+ * con 0 en la habilidad, o si faltan 3 o más, no se puede lanzar.
+ */
+function requisitoArcano(h) {
+  if (!h.habilidad) return { extra: 0, imposible: false, texto: '' };
+  const faltan = h.habilidad.map(([n, min]) => nivelHab(n) ? Math.max(0, min - nivelHab(n)) : Infinity);
+  const extra  = h.habilidad_modo === 'y' ? Math.max(...faltan) : Math.min(...faltan);
+  return { extra: extra === Infinity ? 0 : extra, imposible: extra >= 3,
+           texto: h.habilidad.map(([n, min]) => `${n} ${min}`).join(h.habilidad_modo === 'y' ? ' y ' : ' o ') };
+}
+
 function renderMagia() {
   const cont = document.getElementById('cont-magia');
   if (!cont) return;
   cont.innerHTML = '';
 
-  // Detectar qué tipo tiene activo
-  const tieneBlanca = nivelHab('Magia Blanca') > 0;
-  const tieneNegra  = nivelHab('Magia Negra')  > 0;
-  const tieneArcana = nivelHab('Magia Arcana') > 0;
-
-  // Si no hay tipo elegido todavía, fijarlo
-  if (!mmr.tipoMagia) {
-    if (tieneBlanca)      mmr.tipoMagia = 'blanca';
-    else if (tieneNegra)  mmr.tipoMagia = 'negra';
-    else if (tieneArcana) mmr.tipoMagia = 'arcana';
+  // Solo se puede tener un tipo de magia
+  const tipo = ['blanca', 'negra', 'arcana'].find(t => nivelHab('Magia ' + capitalize(t)) > 0);
+  if (tipo !== mmr.tipoMagia) {
+    mmr.tipoMagia = tipo;
+    mmr.hechizosElegidos = [];
+    estado.claseMago = estado.hechizoClase = null;
   }
+  const nivelMagia = nivelHab('Magia ' + capitalize(tipo));
+  if (nivelMagia < 5) estado.claseMago = estado.hechizoClase = null;
 
-  // Selector de tipo (solo si tiene una)
-  const selDiv = document.createElement('div');
-  selDiv.className = 'tipo-magia-sel';
-  [
-    { key:'blanca', label:'Magia Blanca', tiene: tieneBlanca },
-    { key:'negra',  label:'Magia Negra',  tiene: tieneNegra  },
-    { key:'arcana', label:'Magia Arcana', tiene: tieneArcana },
-  ].forEach(({ key, label, tiene }) => {
-    const btn = document.createElement('button');
-    btn.className = 'tipo-magia-btn' + (mmr.tipoMagia === key ? ' active' : '');
-    btn.textContent = label;
-    if (!tiene) { btn.disabled = true; btn.style.opacity = '.3'; }
-    btn.addEventListener('click', () => {
-      mmr.tipoMagia = key;
-      mmr.hechizosElegidos = [];
-      renderMagia();
-    });
-    selDiv.appendChild(btn);
-  });
-  cont.appendChild(selDiv);
+  const gratis = hechizosDeClase();
+  mmr.hechizosElegidos = mmr.hechizosElegidos
+    .filter(h => !gratis.some(g => g.nombre === h.nombre))
+    .map(h => fichaHechizo(listaHechizos(tipo).find(x => x.nombre === h.nombre)));
+  estado.hechizos = [...gratis, ...mmr.hechizosElegidos];
 
-  if (!mmr.tipoMagia) return;
-
-  // Puntos de conocimiento
-  const nivelMagia = nivelHab('Magia ' + capitalize(mmr.tipoMagia));
-  const ptsTotal   = DATOS.tablaCon?.[nivelMagia] || 0;
-  const ptsGast    = mmr.hechizosElegidos.reduce((acc, h) => {
-    return acc + (DATOS.costoHechizo?.[mmr.tipoMagia]?.[h.nivel] || 0);
-  }, 0);
-  const ptsResto   = ptsTotal - ptsGast;
+  const costoDe  = nv => DATOS.costoHechizo?.[tipo]?.[nv] || nv;
+  const ptsTotal = (DATOS.tablaCon?.[nivelMagia] || 0) + calcularModsVentajas().pts_conocimiento;
+  const ptsGast  = mmr.hechizosElegidos.reduce((acc, h) => acc + costoDe(h.nivel), 0) + (estado.claseMago ? COSTO_CLASE : 0);
+  const ptsResto = ptsTotal - ptsGast;
 
   const infoEl = document.getElementById('pts-conocimiento-info');
   if (infoEl) infoEl.innerHTML =
-    `Puntos de Conocimiento (Magia ${capitalize(mmr.tipoMagia)} nv ${nivelMagia}): ` +
+    `Puntos de Conocimiento (Magia ${capitalize(tipo)} nv ${nivelMagia}): ` +
     `<span class="num ${ptsResto < 0 ? 'danger' : 'text-gold'}">${ptsGast}</span> / <span class="num">${ptsTotal}</span>` +
     (ptsResto > 0 ? ` <span style="color:var(--muted);font-size:.78rem">(${ptsResto} libres)</span>` : '');
 
-  // Lista de hechizos por nivel (máx nv 5 al crear)
-  const listaDatos = {
-    blanca: DATOS.hechizosBlanca, negra: DATOS.hechizosNegra, arcana: DATOS.hechizosArcana
-  }[mmr.tipoMagia] || [];
+  const refrescar = () => { renderMagia(); actualizarDerivados(); };
 
-  const maxNivel = Math.floor(nivelMagia / 2) || 1; // nivel de hechizo accesible ≈ nv magia / 2, mín 1
-  const nivelMax = Math.min(5, nivelMagia);  // máximo absoluto: 5 al crear
+  // ── Clase de mago (opcional, una sola, desde Magia 5) ──
+  const cab = document.createElement('div');
+  cab.className = 'hechizos-nivel-header';
+  cab.innerHTML = `Clase de mago <span class="costo-nivel">${nivelMagia < 5 ? 'desde Magia nivel 5' : `opcional · ${COSTO_CLASE} pts`}</span>`;
+  cont.appendChild(cab);
+  if (nivelMagia >= 5) {
+    const selDiv = document.createElement('div');
+    selDiv.className = 'tipo-magia-sel';
+    DATOS.clasesMago.filter(c => c.tipos.includes(tipo)).forEach(c => {
+      const activa = c.id === estado.claseMago;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tipo-magia-btn clase-mago' + (activa ? ' active' : '');
+      btn.dataset.id = c.id;
+      btn.textContent = c.nombre;
+      btn.disabled = !activa && !estado.claseMago && ptsResto < COSTO_CLASE;
+      btn.addEventListener('click', () => {
+        estado.claseMago = activa ? null : c.id;
+        estado.hechizoClase = null;
+        refrescar();
+      });
+      adjuntarTooltip(btn, `<div class="tt-nombre">${c.nombre}</div><div class="tt-desc">${c.descripcion}</div>`);
+      selDiv.appendChild(btn);
+    });
+    cont.appendChild(selDiv);
+    const clase = claseActual();
+    if (clase) {
+      const p = document.createElement('p');
+      p.className = 'text-muted';
+      p.style.cssText = 'font-style:italic;margin-bottom:8px';
+      p.textContent = clase.descripcion + (gratis.length ? ` Hechizos gratis: ${gratis.map(g => g.nombre).join(', ')}.` : '');
+      cont.appendChild(p);
+      const ops = clase.elegir?.[tipo];
+      if (ops) {
+        const sel = document.createElement('select');
+        sel.id = 'sel-hechizo-clase';
+        sel.style.cssText = 'margin-bottom:10px;max-width:280px';
+        sel.innerHTML = '<option value="">— Elegí tu hechizo gratis —</option>'
+          + ops.map(o => `<option value="${o}" ${o === estado.hechizoClase ? 'selected' : ''}>${o}</option>`).join('');
+        sel.addEventListener('change', () => { estado.hechizoClase = sel.value || null; refrescar(); });
+        cont.appendChild(sel);
+      }
+    }
+  }
 
-  for (let nv = 1; nv <= nivelMax; nv++) {
-    const hechizosNivel = listaDatos.filter(h => h.nivel === nv);
+  // Hechizos que solo existen por la clase (no están en la lista general)
+  (claseActual()?.propios || []).filter(h => gratis.some(g => g.nombre === h.nombre)).forEach(h => {
+    const div = document.createElement('div');
+    div.className = 'hechizo-item selected';
+    div.innerHTML = `<span class="hechizo-nombre">${h.nombre}</span><span class="hechizo-em">EM: ${h.em}</span>
+      <span class="hechizo-dif">Dif: ${h.dificultad}</span><span class="hechizo-dis">Dis: ${h.disimulo}</span>
+      <span class="hechizo-costo-pts">gratis</span>`;
+    cont.appendChild(div);
+    agregarTexto(div, h);
+  });
+
+  // ── Hechizos por nivel (máx. 5 al crear) ──
+  for (let nv = 1; nv <= Math.min(5, nivelMagia); nv++) {
+    const hechizosNivel = listaHechizos(tipo).filter(h => h.nivel === nv);
     if (!hechizosNivel.length) continue;
-
-    const costoPorNivel = DATOS.costoHechizo?.[mmr.tipoMagia]?.[nv] || nv;
+    const costo  = costoDe(nv);
+    const feMax  = nv <= 2 ? 3 : 2;
+    const sinFe  = estado.fe > feMax;
     const header = document.createElement('div');
     header.className = 'hechizos-nivel-header';
-    header.innerHTML = `Nivel ${nv} <span class="costo-nivel">${costoPorNivel} pts c/u</span>`;
+    header.innerHTML = `Nivel ${nv} <span class="costo-nivel">${costo} pts c/u${sinFe ? ` · necesita Fe ${feMax} o menos` : ''}</span>`;
     cont.appendChild(header);
 
     hechizosNivel.forEach(hechizo => {
-      const elegido   = mmr.hechizosElegidos.some(h => h.nombre === hechizo.nombre && h.nivel === nv);
-      const puedePagar= elegido || (ptsGast + costoPorNivel <= ptsTotal);
+      const esGratis  = gratis.some(h => h.nombre === hechizo.nombre);
+      const elegido   = esGratis || mmr.hechizosElegidos.some(h => h.nombre === hechizo.nombre);
+      const req       = requisitoArcano(hechizo);
+      const bloqueado = !elegido && (costo > ptsResto || sinFe || req.imposible);
 
       const div = document.createElement('div');
-      div.className = 'hechizo-item' + (elegido ? ' selected' : '') + (!puedePagar ? ' bloqueado' : '');
+      div.className = 'hechizo-item' + (elegido ? ' selected' : '') + (bloqueado ? ' bloqueado' : '');
+      div.dataset.nombre = hechizo.nombre;
       div.innerHTML = `
-        <span class="hechizo-nombre">${hechizo.nombre}</span>
+        <span class="hechizo-nombre">${hechizo.nombre}${req.texto ? `<small style="display:block;color:var(--${req.imposible ? 'danger' : 'muted'})">${req.texto}</small>` : ''}</span>
         <span class="hechizo-em">EM: ${hechizo.em}</span>
-        <span class="hechizo-dif" title="Dificultad">Dif: ${hechizo.dificultad ?? '-'}</span>
-        <span class="hechizo-dis" title="Disimulo">Dis: ${hechizo.disimulo ?? '-'}</span>
-        <span class="hechizo-costo-pts">${costoPorNivel} pts</span>`;
+        <span class="hechizo-dif" title="Dificultad">Dif: ${fichaHechizo(hechizo).dificultad}</span>
+        <span class="hechizo-dis" title="Disimulo: ${hechizo.disimulo}">Dis: ${hechizo.disimulo}</span>
+        <span class="hechizo-costo-pts">${esGratis ? 'gratis' : costo + ' pts'}</span>`;
       div.addEventListener('click', () => {
-        if (!puedePagar && !elegido) return;
-        if (elegido) {
-          mmr.hechizosElegidos = mmr.hechizosElegidos.filter(h => !(h.nombre === hechizo.nombre && h.nivel === nv));
-        } else {
-          mmr.hechizosElegidos.push({ nombre: hechizo.nombre, nivel: nv, em: hechizo.em, dificultad: hechizo.dificultad, disimulo: hechizo.disimulo, tipo: mmr.tipoMagia });
-        }
-        estado.hechizos = mmr.hechizosElegidos;
+        if (bloqueado || esGratis) return;
+        mmr.hechizosElegidos = elegido
+          ? mmr.hechizosElegidos.filter(h => h.nombre !== hechizo.nombre)
+          : [...mmr.hechizosElegidos, hechizo];
         renderMagia();
         actualizarPendientes();
       });
       cont.appendChild(div);
+      agregarTexto(div, hechizo);
     });
   }
+}
+
+// ── RENDER CANCIONES ─────────────────────────────────────────────────────────
+const maxCanciones = () => DATOS.cancionesPorNivel?.[nivelHab('Música')] || 0;
+
+function renderCanciones() {
+  const cont  = document.getElementById('panel-canciones');
+  const nivel = nivelHab('Música');
+  const max   = maxCanciones();
+  estado.canciones = (estado.canciones || [])
+    .filter(n => DATOS.canciones.some(c => c.nombre === n && c.minimo <= nivel)).slice(0, max);
+  cont.innerHTML = `<div class="pts-resumen">Canciones (Música nv ${nivel}):
+    <span class="num text-gold">${estado.canciones.length}</span> / <span class="num">${max}</span></div>`;
+  DATOS.canciones.forEach(c => {
+    const elegida   = estado.canciones.includes(c.nombre);
+    const bloqueada = !elegida && (c.minimo > nivel || estado.canciones.length >= max);
+    const div = document.createElement('div');
+    div.className = 'maestria-item' + (elegida ? ' selected' : '') + (bloqueada ? ' bloqueado' : '');
+    div.innerHTML = `
+      <div style="flex:1">
+        <div class="maestria-nombre">${c.nombre}</div>
+        <div class="maestria-carac" style="line-height:1.4;margin-top:2px">${c.descripcion}</div>
+      </div>
+      <span class="maestria-carac">${c.como}</span>
+      <span class="maestria-costo" style="white-space:nowrap">Música ${c.minimo}+</span>`;
+    div.addEventListener('click', () => {
+      if (bloqueada) return;
+      estado.canciones = elegida ? estado.canciones.filter(n => n !== c.nombre) : [...estado.canciones, c.nombre];
+      renderCanciones();
+      actualizarPendientes();
+    });
+    cont.appendChild(div);
+  });
 }
 
 // ── RENDER MAESTRÍAS ─────────────────────────────────────────────────────────
@@ -1747,9 +2022,13 @@ function renderMaestrias(armasConMaestria) {
   armasConMaestria.forEach(({ nombre: arma, nivel }) => {
     const ptsTotales = DATOS.tablaMaestrias?.[nivel] || 0;
     const maxCant    = DATOS.maxMaestrias?.[nivel]   || 0;
+    // La Especialización Dedicado da una maestría extra de 3 puntos
+    const dedicado   = estado.especializaciones[arma] === 'Dedicado';
+    const entra      = l => l.length <= maxCant && l.reduce((a, m) => a + m.costo, 0) <= ptsTotales;
+    const cabe       = l => entra(l) || (dedicado && l.some((m, i) => m.costo === 3 && entra(l.filter((_, j) => j !== i))));
     const elegidas   = mmr.maestriasElegidas[arma] || [];
+    while (!cabe(elegidas)) elegidas.pop();   // si bajó el nivel del arma
     const ptsGast    = elegidas.reduce((a, m) => a + m.costo, 0);
-    const ptsResto   = ptsTotales - ptsGast;
 
     // Header del arma
     const armaHeader = document.createElement('div');
@@ -1757,7 +2036,7 @@ function renderMaestrias(armasConMaestria) {
     armaHeader.innerHTML = `
       <div class="hechizos-nivel-header">
         ${arma} — nivel ${nivel}
-        <span class="costo-nivel">${elegidas.length}/${maxCant} maestrías · ${ptsGast}/${ptsTotales} pts</span>
+        <span class="costo-nivel">${elegidas.length}/${maxCant} maestrías · ${ptsGast}/${ptsTotales} pts${dedicado ? ' · Dedicado: +1 de 3 pts' : ''}</span>
       </div>`;
     cont.appendChild(armaHeader);
 
@@ -1774,23 +2053,15 @@ function renderMaestrias(armasConMaestria) {
     // Maestrías disponibles para este tipo de arma
     const maestriasDisp = DATOS.maestrias.filter(m => m.armas.includes(arma));
 
-    const tabs = document.createElement('div');
-    tabs.style.cssText = 'display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap';
-    tabs.innerHTML = `
-      <span class="tipo-magia-btn active" style="cursor:default;font-size:.72rem">Todas</span>
-      <span class="tipo-magia-btn" style="cursor:default;font-size:.72rem;color:#5aad6a;border-color:rgba(90,173,106,.3)">Ataque</span>
-      <span class="tipo-magia-btn" style="cursor:default;font-size:.72rem;color:#7ec8e3;border-color:rgba(126,200,227,.3)">Defensa</span>`;
-    cont.appendChild(tabs);
-
     maestriasDisp.forEach(maestria => {
       const elMaestria  = elegidas.find(m => m.nombre === maestria.nombre);
       const yaElegida   = !!elMaestria;
-      const puedePagar  = yaElegida || (ptsGast + maestria.costo <= ptsTotales && elegidas.length < maxCant);
+      const puedePagar  = yaElegida || cabe([...elegidas, maestria]);
 
       const div = document.createElement('div');
       div.className = 'maestria-item' + (yaElegida ? ' selected' : '') + (!puedePagar ? ' bloqueado' : '');
       div.innerHTML = `
-        <span class="maestria-tipo" style="color:${maestria.tipo==='ataque'?'#5aad6a':'#7ec8e3'}">${maestria.tipo}</span>
+        <span class="maestria-tipo" style="color:${maestria.tipo.startsWith('ataque')?'#5aad6a':'#7ec8e3'}">${maestria.tipo}</span>
         <span class="maestria-nombre">${maestria.nombre}</span>
         <span class="maestria-carac">${maestria.carac}</span>
         <span class="maestria-costo">${maestria.costo} pts</span>`;
@@ -1806,6 +2077,101 @@ function renderMaestrias(armasConMaestria) {
         renderMaestrias(obtenerArmasConMaestria());
         actualizarPendientes();
       });
+      adjuntarTooltip(div, `<div class="tt-nombre">${maestria.nombre}</div><div class="tt-desc">${maestria.desc}</div>
+        <div class="tt-section">Realizable con</div><div style="font-size:.78rem">${maestria.con}</div>
+        <div class="tt-section">Combina con</div><div style="font-size:.78rem">${maestria.combinaciones}</div>`);
+      cont.appendChild(div);
+    });
+  });
+}
+
+// ── RENDER REZO ──────────────────────────────────────────────────────────────
+function maxBendiciones() {
+  const base = DATOS.bendicionesPorNivel?.[nivelHab(REZO)] || 0;
+  return base ? base + calcularModsVentajas().bendiciones_extra : 0;
+}
+
+/** Entran hasta el máximo, más una de protección si la Especialización de Rezo la otorga */
+function cabenBendiciones(ids) {
+  const max = maxBendiciones();
+  const prot = estado.especializaciones[REZO] === 'Protección contra la Oscuridad'
+    && ids.some(id => BEND_PROTECCION.includes(DATOS.bendiciones.find(b => b.id === id).nombre));
+  return ids.length <= max + (prot ? 1 : 0);
+}
+const BEND_PROTECCION = ['Protección contra la Magia', 'Protección contra la Oscuridad'];
+
+function renderRezo() {
+  const cont = document.getElementById('panel-rezo');
+  if (!cont) return;
+  cont.innerHTML = '';
+
+  // Sin Rezo 5+ no hay bendiciones
+  if (nivelHab(REZO) < 5) { estado.bendiciones = []; return; }
+
+  const info = DATOS.religiones[estado.religion];
+  if (!info || !estado.dios) {
+    cont.innerHTML = `<p class="text-muted" style="font-style:italic;margin-bottom:8px">Elegí tu ${info ? 'dios principal' : 'religión'} en el paso 1 para ver las bendiciones.</p>`;
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-outline btn-sm';
+    btn.textContent = 'Ir al paso 1';
+    btn.addEventListener('click', () => irAPaso(0));
+    cont.appendChild(btn);
+    return;
+  }
+
+  // Dios principal primero; los demás de su religión con -2 a la tirada
+  const deLaReligion = DATOS.bendiciones.filter(b => b.religion === estado.religion);
+  const penal  = calcularModsVentajas().otros_dioses_gratis ? 'sin penalizador' : '-2 a la tirada de Rezo';
+  const grupos = [[estado.dios, 'dios principal', deLaReligion.filter(b => b.dios === estado.dios)],
+    ...info.dioses.filter(d => d !== estado.dios).map(d => [d, penal, deLaReligion.filter(b => b.dios === d)])];
+  if (estado.especializaciones[REZO] === 'Protección contra la Oscuridad') {
+    grupos.splice(1, 0, ['Por tu Especialización', 'una extra', BEND_PROTECCION
+      .filter(n => !deLaReligion.some(b => b.nombre === n))
+      .map(n => DATOS.bendiciones.find(b => b.nombre === n))]);
+  }
+
+  // Si cambió la religión o bajó el nivel de Rezo, descartar las que sobran
+  const visibles = grupos.flatMap(g => g[2]).map(b => b.id);
+  estado.bendiciones = estado.bendiciones.filter(id => visibles.includes(id));
+  while (!cabenBendiciones(estado.bendiciones)) estado.bendiciones.pop();
+
+  const resumen = document.createElement('div');
+  resumen.className = 'pts-resumen';
+  resumen.innerHTML = `Bendiciones (${estado.dios}, Rezo nv ${nivelHab(REZO)}): `
+    + `<span class="num text-gold">${estado.bendiciones.length}</span> / <span class="num">${maxBendiciones()}</span>`;
+  cont.appendChild(resumen);
+
+  const elegidasNombres = estado.bendiciones.map(id => DATOS.bendiciones.find(b => b.id === id).nombre);
+  grupos.forEach(([titulo, nota, lista]) => {
+    if (!lista.length) return;
+    const header = document.createElement('div');
+    header.className = 'hechizos-nivel-header';
+    header.innerHTML = `${titulo} <span class="costo-nivel">${nota}</span>`;
+    cont.appendChild(header);
+
+    lista.forEach(b => {
+      const elegida   = estado.bendiciones.includes(b.id);
+      const bloqueada = !elegida && (elegidasNombres.includes(b.nombre) || !cabenBendiciones([...estado.bendiciones, b.id]));
+      const div = document.createElement('div');
+      div.className = 'maestria-item' + (elegida ? ' selected' : '') + (bloqueada ? ' bloqueado' : '');
+      div.dataset.id = b.id;
+      div.innerHTML = `
+        <div style="flex:1">
+          <div class="maestria-nombre">${b.nombre}</div>
+          <div class="maestria-carac${elegida ? '' : ' texto-corto'}" style="line-height:1.4;margin-top:2px">${b.descripcion}</div>
+          <div class="maestria-carac" style="margin-top:2px"><b>Duración:</b> ${b.duracion} · <b>Preparación:</b> ${b.preparacion}</div>
+        </div>
+        <span class="maestria-costo" style="white-space:nowrap">${/^\d/.test(b.costo_rezo) ? b.costo_rezo + ' PR' : 'PR: ver'}</span>`;
+      div.addEventListener('click', () => {
+        if (bloqueada) return;
+        estado.bendiciones = elegida
+          ? estado.bendiciones.filter(id => id !== b.id)
+          : [...estado.bendiciones, b.id];
+        renderRezo();
+        actualizarPendientes();
+      });
+      adjuntarTooltip(div, `<div class="tt-nombre">${b.nombre}</div><div class="tt-desc">${b.descripcion}</div>
+        <div class="tt-section">Objetivo</div><div style="font-size:.78rem">${b.objetivo}</div>`);
       cont.appendChild(div);
     });
   });

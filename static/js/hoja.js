@@ -1,4 +1,5 @@
-import { cargar, estado, exportarJSON, calcularBase, calcularDerivados } from './estado.js';
+import { cargar, estado, exportarJSON, calcularBase, calcularDerivados,
+         calcularModsVentajas, basePueblo, nivelBase, nivelHab, chequeoTexto, slotsIdioma } from './estado.js';
 import { cargarDatos } from './api.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -33,7 +34,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── CARACTERÍSTICAS ──
   const CHARS = ['Fuerza','Agilidad','Percepción','Apariencia','Sabiduría','Inteligencia','Coraje'];
   const tbody = document.getElementById('carac-tbody');
-  const d = calcularDerivados(pueblo);
+  const d = calcularDerivados(pueblo, calcularModsVentajas());
 
   CHARS.forEach(c => {
     const val  = estado.caracteristicas[c] || 0;
@@ -55,7 +56,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   set('d-psangre',  d.psangre  || '—');
   set('d-reaccion', d.reaccion || '—');
   set('d-esencia',  d.esencia  || 0);
-  set('d-defmagia', d.defMagia || 0);
+  set('d-defmagia', d.defMagia ? '+' + d.defMagia : 0);
+  set('d-re',       d.re);
+  set('p-creencia', estado.religion ? (estado.dios && estado.dios !== estado.religion ? `${estado.dios} · ${estado.religion}` : estado.religion) : '—');
+  set('p-equipo',   [d.dinero !== null ? `${d.dinero} monedas de plata.` : '', DATOS.equipamiento[estado.equipamiento] || ''].filter(Boolean).join(' ') || '—');
   set('d-rezo',     d.ptosRezo || '—');
   set('vc-cabeza',  d.vc.cabeza.vc1  + ' / ' + d.vc.cabeza.vc2);
   set('vc-pecho',   d.vc.pecho.vc1   + ' / ' + d.vc.pecho.vc2);
@@ -68,12 +72,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const armasTbody = document.getElementById('armas-tbody');
   const habsPuebloSet = new Set(estado.habilidadesPueblo || []);
 
-  // Arma elegida como habilidad de pueblo
-  const armaElegida = estado.armaElegida || '';
-  const armasConPts = ARMAS_TIPOS.filter(a =>
-    (habsPuebloSet.has(a) || habsPuebloSet.has('Tipo de Arma a Elegir') && a === armaElegida)
-    || (estado.habilidades[a] || 0) > 0
-  );
+  const armasConPts = ARMAS_TIPOS.filter(a => nivelHab(a) > 0);
 
   if (armasConPts.length === 0) {
     // Show 2 empty rows
@@ -84,12 +83,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   } else {
     armasConPts.forEach(nombre => {
-      const pts    = (habsPuebloSet.has(nombre) || (habsPuebloSet.has('Tipo de Arma a Elegir') && nombre === armaElegida)) ? 5 : 0;
-      const extra  = estado.habilidades[nombre] || 0;
-      const total  = pts + extra;
-      const formula = DATOS.habilidades?.[nombre] || DATOS.habilidades?.['Tipo de Arma a Elegir'] || 'Ag';
-      const base   = calcularBase(formula, estado.caracteristicas);
-      const chq    = total > 0 ? base + total : '—';
+      const total   = nivelHab(nombre);
+      const formula = DATOS.habilidades[nombre];
+      const chq     = chequeoTexto(formula, estado.caracteristicas, total);
       const maestrias = Object.entries(estado.maestrias || {})
         .filter(([arma]) => arma === nombre).flatMap(([,ms]) => ms.map(m => m.nombre)).join(', ');
       const tr = document.createElement('tr');
@@ -111,34 +107,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // Esquivar
-  const esquivar = 'Esquivar';
-  const esqPts   = (habsPuebloSet.has(esquivar) ? 5 : 0) + (estado.habilidades[esquivar] || 0);
-  const esqForm  = DATOS.habilidades?.[esquivar] || 'Agilidad';
-  const esqBase  = calcularBase(esqForm, estado.caracteristicas);
-  set('esq-nivel', esqPts || '—');
-  set('esq-car',   esqForm);
-  set('esq-tot',   esqPts > 0 ? esqBase + esqPts : '—');
-
   // ── HABILIDADES ──
   const habsTbody = document.querySelector('#tbl-habs tbody');
+  // Estas pueden venir gratis por otra habilidad: se muestran aparte, más abajo
+  const DERIVADAS = ['Esquivar', 'Combate sin Armas', 'Conocimiento Religioso', 'Teoría de la Magia'];
   const todasConPts = Object.entries(DATOS.habilidades || {})
-    .filter(([n]) => habsPuebloSet.has(n) || (estado.habilidades[n] || 0) > 0)
-    .sort(([a], [b]) => (habsPuebloSet.has(a)?0:1) - (habsPuebloSet.has(b)?0:1) || a.localeCompare(b));
+    .filter(([n]) => !DERIVADAS.includes(n) && nivelHab(n) > 0)
+    .sort(([a], [b]) => basePueblo(b) - basePueblo(a) || a.localeCompare(b));
 
   todasConPts.forEach(([nombre, formula]) => {
-    const pts   = estado.habilidades[nombre] || 0;
-    const esPueblo = habsPuebloSet.has(nombre) || (habsPuebloSet.has('Tipo de Arma a Elegir') && nombre === armaElegida);
-    const base  = calcularBase(formula, estado.caracteristicas);
-    const total = (esPueblo ? 5 : 0) + pts;
-    const chq   = total > 0 ? base + total : '—';
+    const esPueblo = basePueblo(nombre) > 0;
+    const total = nivelHab(nombre);
+    const chq   = chequeoTexto(formula, estado.caracteristicas, total);
     const espec = estado.especializaciones?.[nombre] || '—';
-    let nomMostrado = nombre;
-    if (nombre === 'Tipo de Arma a Elegir' && armaElegida) nomMostrado = armaElegida;
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="hab-star">${esPueblo ? '⭐' : ''}</td>
-      <td class="hab-name">${nomMostrado}</td>
+      <td class="hab-name">${nombre}</td>
       <td style="font-size:.6rem;color:var(--muted);font-style:italic;">${espec}</td>
       <td class="hab-val">${total}</td>
       <td style="font-size:.6rem;color:var(--muted);">${formula}</td>
@@ -147,68 +132,40 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // ── HABILIDADES DERIVADAS AUTOMÁTICAS ──
-  // Esquivar = floor(max_arma / 2) + puntos asignados
-  const ARMAS_COMBAT = ['Armas de Filo de una Mano','Armas Pesadas de una Mano','Armas Pesadas de dos Manos',
-    'Armas de Asta','Armas Arrojadizas','Arcos y Ballestas','Combate sin Armas'];
-  const maxArmaNivel = Math.max(0, ...ARMAS_COMBAT.map(a => {
-    const esPuebloArma = habsPuebloSet.has(a) || (habsPuebloSet.has('Tipo de Arma a Elegir') && a === armaElegida);
-    return (esPuebloArma ? 5 : 0) + (estado.habilidades[a] || 0);
-  }));
-  const esqAutoBase = Math.floor(maxArmaNivel / 2);
-  const esqExtra    = estado.habilidades['Esquivar'] || 0;
-  const esqTotal    = esqAutoBase + esqExtra;
-
-  // Conocimiento Religioso = floor(rezo / 2) + puntos asignados
-  const rezoPtsHab    = (habsPuebloSet.has('Rezo') ? 5 : 0) + (estado.habilidades['Rezo'] || 0);
-  const crAutoBase    = Math.floor(rezoPtsHab / 2);
-  const crExtra       = estado.habilidades['Conocimiento Religioso'] || 0;
-  const crTotal       = crAutoBase + crExtra;
-
-  // Teoría de la Magia = floor(magia_nivel / 2) + puntos asignados
-  const magiaHab      = ['Magia Blanca','Magia Negra','Magia Arcana'].find(m =>
-    (habsPuebloSet.has(m) ? 5 : 0) + (estado.habilidades[m] || 0) > 0);
-  const magNivel      = magiaHab ? (habsPuebloSet.has(magiaHab) ? 5 : 0) + (estado.habilidades[magiaHab] || 0) : 0;
-  const tmAutoBase    = Math.floor(magNivel / 2);
-  const tmExtra       = estado.habilidades['Teoría de la Magia'] || 0;
-  const tmTotal       = tmAutoBase + tmExtra;
-
-  // Add derived skills to table
-  const derivadas = [
-    { nombre:'Esquivar', auto: esqAutoBase, extra: esqExtra, total: esqTotal, formula: 'Agilidad' },
-    ...(crAutoBase > 0 || crExtra > 0 ? [{ nombre:'Conocimiento Religioso', auto: crAutoBase, extra: crExtra, total: crTotal, formula: 'Sabiduría' }] : []),
-    ...(tmAutoBase > 0 || tmExtra > 0 ? [{ nombre:'Teoría de la Magia', auto: tmAutoBase, extra: tmExtra, total: tmTotal, formula: 'Sabiduría' }] : []),
-  ];
-
-  derivadas.forEach(({ nombre, auto, extra, total, formula }) => {
+  DERIVADAS.forEach(nombre => {
+    const total = nivelHab(nombre);
     if (total === 0) return;
-    const base = calcularBase(formula, estado.caracteristicas);
-    const chq  = base + total;
+    const formula  = DATOS.habilidades[nombre];
+    const esPueblo = basePueblo(nombre) > 0;
+    const esAuto   = nivelBase(nombre) > basePueblo(nombre);
+    const espec    = estado.especializaciones?.[nombre];
     const tr = document.createElement('tr');
     tr.style.background = 'rgba(201,168,76,.06)';
     tr.innerHTML = `
-      <td class="hab-star" style="color:#aaa">◈</td>
+      <td class="hab-star" style="color:#aaa">${esPueblo ? '⭐' : '◈'}</td>
       <td class="hab-name">${nombre}</td>
-      <td style="font-size:.58rem;color:var(--muted);font-style:italic;">${auto > 0 ? '½ auto' : ''}</td>
+      <td style="font-size:.58rem;color:var(--muted);font-style:italic;">${[espec, esAuto ? '½ auto' : ''].filter(Boolean).join(' · ')}</td>
       <td class="hab-val">${total}</td>
       <td style="font-size:.6rem;color:var(--muted);">${formula}</td>
-      <td class="hab-chq">${chq}</td>`;
+      <td class="hab-chq">${chequeoTexto(formula, estado.caracteristicas, total)}</td>`;
     habsTbody?.appendChild(tr);
   });
 
-  // Update Esquivar display in combat section
+  const esqTotal = nivelHab('Esquivar');
   set('esq-nivel', esqTotal || '—');
   set('esq-car',   'Agilidad');
-  set('esq-tot',   esqTotal > 0 ? calcularBase('Agilidad', estado.caracteristicas) + esqTotal : '—');
+  set('esq-tot',   esqTotal ? chequeoTexto('Agilidad', estado.caracteristicas, esqTotal) : '—');
 
   // ── IDIOMAS ──
   const idiomasCont = document.getElementById('p-idiomas');
   if (idiomasCont) {
     const pd = DATOS.idiomasPueblo?.[estado.pueblo] || {};
-    const aprendidos = Object.values(estado.idiomasElegidos || {}).filter(Boolean);
+    const aprendidos = slotsIdioma().filter(s => estado.idiomasElegidos?.[s.key])
+      .map(s => ({ idioma: estado.idiomasElegidos[s.key], nivel: s.nivel }));
     const items = [
       ...(pd.nativos  || []).map(i => `<b>${i}</b> <em style="color:var(--muted);font-size:.6em">(nativo)</em>`),
       ...(pd.conocidos|| []).map(i => `${i} <em style="color:var(--muted);font-size:.6em">(conocido)</em>`),
-      ...aprendidos.map(i => `${i} <em style="color:var(--muted);font-size:.6em">(aprendido)</em>`),
+      ...aprendidos.map(i => `${i.idioma} <em style="color:var(--muted);font-size:.6em">(nivel ${i.nivel})</em>`),
     ];
     idiomasCont.innerHTML = items.length ? items.join(' · ') : '—';
   }
@@ -218,7 +175,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const ulD = document.getElementById('p-defectos');
   (estado.ventajas || []).forEach(id => {
     const v = (DATOS.ventajas || []).find(x => x.id === id);
-    if (v && ulV) { const li = document.createElement('li'); li.textContent = v.nombre; ulV.appendChild(li); }
+    if (v && ulV) { const li = document.createElement('li');
+      const op = v.opciones?.[estado.ventajasOpc?.[id] ?? (v.opciones?.[0].carac ? -1 : 0)];
+      li.textContent = v.nombre + (op ? ` (${op.efecto.toLowerCase()})` : ''); ulV.appendChild(li); }
   });
   (estado.defectos || []).forEach(id => {
     const def = (DATOS.defectos || []).find(x => x.id === id);
@@ -244,7 +203,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const magPts  = (habsPuebloSet.has(magiaActiva) ? 5 : 0) + (estado.habilidades[magiaActiva] || 0);
     const magForm = DATOS.habilidades?.[magiaActiva] || 'Inteligencia';
     const magBase = calcularBase(magForm, estado.caracteristicas);
-    set('p-tipo-magia', magiaActiva);
+    const clase = DATOS.clasesMago.find(c => c.id === estado.claseMago);
+    set('p-tipo-magia', magiaActiva + (clase ? ' · ' + clase.nombre : ''));
     set('mag-nivel', magPts);
     setConNota('mag-car', magBase, formatFormula(magForm));
     set('mag-tot',   magBase + magPts);
@@ -256,28 +216,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   // guardados antes de que estos campos existieran.
   const hechizosIndice = {};
   ['hechizosBlanca','hechizosNegra','hechizosArcana'].forEach(k => {
-    (DATOS[k] || []).forEach(h => { hechizosIndice[h.nombre] = h; });
+    (DATOS[k] || []).forEach(h => { hechizosIndice[k.slice(8).toLowerCase() + h.nombre] = h; });
   });
+  // El mismo nombre puede existir en dos tipos de magia con textos distintos
+  const propiosClase = DATOS.clasesMago.find(c => c.id === estado.claseMago)?.propios || [];
+  const buscarHechizo = h => hechizosIndice[h.tipo + h.nombre] || propiosClase.find(p => p.nombre === h.nombre) || {};
 
   (estado.hechizos || []).forEach(h => {
-    const master = hechizosIndice[h.nombre] || {};
+    const master = buscarHechizo(h);
     const dificultad = h.dificultad ?? master.dificultad ?? '—';
     const disimulo   = h.disimulo   ?? master.disimulo   ?? '—';
-    const tipoKey = h.tipo === 'blanca' ? 'descBlanca' : h.tipo === 'negra' ? 'descNegra' : 'descArcana';
-    const desc = (DATOS.descComunes||{})[h.nombre] || (DATOS[tipoKey]||{})[h.nombre] || '';
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="spell-name">${h.nombre}</td>
+      <td class="spell-name">${h.nombre}${h.gratis ? ' <em style="font-weight:400;color:var(--muted)">(clase)</em>' : ''}</td>
       <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.nivel ?? '—'}</td>
       <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${h.em ?? '—'}</td>
       <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${dificultad}</td>
       <td style="text-align:center;font-family:'Cinzel',serif;font-size:.65rem;">${disimulo}</td>`;
     hechTbody?.appendChild(tr);
-    if (desc) {
-      const tr2 = document.createElement('tr');
-      tr2.innerHTML = `<td colspan="5" style="font-size:.58rem;color:var(--muted);font-style:italic;padding:0 3px 3px;">${desc}</td>`;
-      hechTbody?.appendChild(tr2);
-    }
   });
 
   // ── REZO ──
@@ -285,7 +241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (rezoPts > 0) {
     const rezoForm = DATOS.habilidades?.['Rezo'] || 'Sabiduría';
     const rezoBase = calcularBase(rezoForm, estado.caracteristicas);
-    set('p-religion', estado.religion || '—');
+    set('p-religion', estado.dios || estado.religion || '—');
     set('rezo-nivel', rezoPts);
     setConNota('rezo-car', rezoBase, formatFormula(rezoForm));
     set('rezo-tot',   rezoBase + rezoPts);
@@ -302,22 +258,33 @@ document.addEventListener('DOMContentLoaded', async () => {
         const b = allBends.find(x => x.id === id);
         if (!b) return '';
         return `<div style="padding:3px 0;border-bottom:1px dotted #c9a84c44;">
-          <div style="font-family:'Cinzel',serif;font-size:.63rem;font-weight:600;">${b.nombre} <em style="font-weight:400;color:var(--muted);font-size:.55rem;">${b.costo_rezo} PR · ${b.duracion}</em></div>
-          ${b.descripcion ? `<div style="font-size:.58rem;color:var(--muted);font-style:italic;line-height:1.35;">${b.descripcion.slice(0,120)}${b.descripcion.length>120?'…':''}</div>` : ''}
+          <div style="font-family:'Cinzel',serif;font-size:.63rem;font-weight:600;">${b.nombre} <em style="font-weight:400;color:var(--muted);font-size:.55rem;">${/^\d/.test(b.costo_rezo) ? b.costo_rezo + ' PR · ' : ''}${b.duracion}${estado.dios && b.dios !== estado.dios ? ' · ' + b.dios : ''}</em></div>
+          ${b.descripcion ? `<div style="font-size:.58rem;color:var(--muted);font-style:italic;line-height:1.35;">${b.descripcion}</div>` : ''}
         </div>`;
       }).join('');
     } else bendCont.textContent = '—';
   }
 
-  // ── MAESTRÍAS ──
-  const maestCont = document.getElementById('p-maestrias');
-  if (maestCont) {
-    const maestrias = estado.maestrias || {};
-    const items = Object.entries(maestrias).flatMap(([arma, mlist]) =>
-      (mlist || []).map(m => `<div style="font-size:.65rem;padding:1px 0;"><span style="font-family:'Cinzel',serif;font-size:.62rem;">${m.nombre}</span> <em style="color:var(--muted);font-size:.58rem;">(${m.tipo})</em></div>`)
-    );
-    maestCont.innerHTML = items.length ? items.join('') : '—';
-  }
+  // ── MAESTRÍAS Y CANCIONES ──
+  const detalles = (seccion, cont, items) => {
+    if (!items.length) { document.getElementById(seccion).style.display = 'none'; return; }
+    document.getElementById(cont).innerHTML = items.map(i =>
+      `<div class="detalle"><b>${i.nombre}</b> <em>${i.nota}</em><p>${i.texto}</p></div>`).join('');
+  };
+  const maestriasUnicas = new Map();
+  Object.entries(estado.maestrias || {}).forEach(([arma, ms]) => (ms || []).forEach(m =>
+    maestriasUnicas.set(m.nombre, [...(maestriasUnicas.get(m.nombre) || []), arma])));
+  detalles('sec-maestrias', 'p-maestrias', [...maestriasUnicas].map(([nombre, armas]) => {
+    const m = DATOS.maestrias.find(x => x.nombre === nombre) || {};
+    return { nombre, nota: `${m.tipo} · ${m.carac} · ${armas.join(', ')}`, texto: m.desc || '' };
+  }));
+  detalles('sec-hechizos', 'p-hechizos', (estado.hechizos || []).map(h => {
+    const m = buscarHechizo(h);
+    const previo = [m.em_texto && `EM: ${m.em_texto}.`, m.dificultad_texto && `Dificultad: ${m.dificultad_texto}.`, m.preparacion && `Preparación: ${m.preparacion}.`].filter(Boolean).join(' ');
+    return { nombre: h.nombre, nota: `nivel ${h.nivel}`, texto: [previo, ...(m.texto || '').split('\n')].filter(Boolean).join('<br>') };
+  }));
+  detalles('sec-canciones', 'p-canciones', DATOS.canciones.filter(c => (estado.canciones || []).includes(c.nombre))
+    .map(c => ({ nombre: c.nombre, nota: c.como, texto: c.descripcion })));
 
   // ── BOTONES ──
   document.getElementById('btn-volver')?.addEventListener('click', () => history.back());

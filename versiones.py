@@ -1,0 +1,34 @@
+"""Registro de versiones. La primera de la lista es la actual; se muestra en /versiones."""
+
+PROXIMA = {
+    "titulo": "Próxima versión",
+    "cambios": [
+        "Personajes veteranos.",
+        "Subida de nivel.",
+    ],
+}
+
+VERSIONES = [
+    {
+        "version": "2.0", "fecha": "15/12/2026",
+        "titulo": "Adaptación al manual de agosto de 2023",
+        "cambios": [
+            "Textos completos de todos los hechizos de nivel 1 a 5, en el creador y en la hoja.",
+            "Maestrías, bendiciones (separadas por dios), hechizos, ventajas, defectos y especializaciones corregidos según el manual.",
+            "Valores Críticos, Puntos de Sangrado, Puntos de Rezo y defensa contra magia recalculados.",
+            "Mínimos y máximos de características, Fe y Magia según el pueblo.",
+            "Rezo, Magia y las armas dan la mitad de su nivel en las habilidades relacionadas.",
+            "Nuevo: religión y dios principal, clases de mago, canciones, dinero y equipamiento inicial.",
+            "Nuevo: ventaja Viajero, ventajas con distintos costos y Característica Legendaria.",
+            "Al volver de la hoja al creador ya no se pierde el personaje.",
+        ],
+    },
+    {
+        "version": "1.0", "fecha": "11/09/2026",
+        "titulo": "Primera versión",
+        "cambios": [
+            "Creación de personaje en 6 pasos y hoja imprimible.",
+            "Dificultad y disimulo en los hechizos.",
+        ],
+    },
+]

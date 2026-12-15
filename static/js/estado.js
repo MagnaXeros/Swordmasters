@@ -13,13 +13,23 @@ export const estado = {
   // nivel extra puesto con Puntos de Cultura (se suma al de habilidades)
   cultura: {},            // { nombre: nivel_cultura }
   ventajas: [],
+  ventajasOpc: {},        // { id: índice de la opción elegida } (ventajas con versiones)
+  habViajero: '',         // habilidad principal de otro pueblo (ventaja Viajero)
   defectos: [],
+  defectosAzar: [],       // ids de los defectos que salieron al azar (+8)
   pvRoll: null,
+  pvExtra: null,          // +1d6 de Montañés y Snoteikano
   idiomasElegidos: {},
   hechizos: [],
   maestrias: {},
+  claseMago: null,
+  hechizoClase: null,     // hechizo gratis elegido, en las clases que dan a elegir
+  canciones: [],
   religion: null,
+  dios: null,             // dios principal
   bendiciones: [],
+  dineroRoll: null,       // 4d6
+  equipamiento: null,     // índice de la opción elegida
 };
 
 /** Guarda el personaje en sessionStorage */
@@ -36,6 +46,9 @@ export function cargar() {
   try { Object.assign(estado, JSON.parse(raw)); return true; }
   catch { return false; }
 }
+
+/** Borra el personaje guardado (para empezar uno nuevo) */
+export function borrarGuardado() { sessionStorage.removeItem('sm_personaje'); }
 
 /** Exporta el personaje como JSON descargable */
 export function exportarJSON() {
@@ -72,30 +85,68 @@ export function costePts(nombre, valor, pueblo) {
   return tablaCarac(nombre, pueblo)[valor] ?? 999;
 }
 
+export const ARMA_PUEBLO  = 'Tipo de Arma a Elegir';
+export const ARMA_ESCUDO4 = 'Arma nivel 4 + Escudos nivel 4';
+export const MAGIAS = ['Magia Arcana', 'Magia Blanca', 'Magia Negra'];
+// Armas que dan gratis Esquivar y Combate sin Armas a la mitad de su nivel
+const ARMAS_CON_MITAD = ['Armas de Filo de una Mano','Armas de Asta','Armas Pesadas de una Mano',
+                         'Armas Pesadas de dos Manos','Arcos y Ballestas'];
+
+/** Nivel gratis por ser habilidad principal del pueblo (5, o 4 con la opción arma + escudos) */
+export function basePueblo(nombre) {
+  const habs = estado.habilidadesPueblo || [];
+  if (habs.includes(nombre)) return 5;
+  if (habs.includes(ARMA_PUEBLO)  && nombre === estado.armaElegida) return 5;
+  if (habs.includes(ARMA_ESCUDO4) && (nombre === 'Escudos' || (nombre && nombre === estado.armaElegida))) return 4;
+  return 0;
+}
+
 /**
- * Costo en Puntos de Habilidades para `habExtra` niveles extra.
- * Orden: pueblo base (5 gratis) → cultura (gratis) → habilidades (se cobran acá).
+ * Nivel gratis total: el del pueblo o la mitad de la habilidad que la otorga, el mayor.
+ * Rezo → Conocimiento Religioso · Magia → Teoría de la Magia · Armas → Esquivar y Combate sin Armas
  */
-export function costeHab(nombre, totalExtra, habsPueblo) {
-  // Un arma elegida como habilidad principal de pueblo también tiene base 5
-  const esArmaPueblo = habsPueblo?.includes('Tipo de Arma a Elegir')
-                    && nombre === estado.armaElegida;
-  const puebloBase   = (habsPueblo?.includes(nombre) || esArmaPueblo) ? 5 : 0;
-  const culturaExtra = estado.cultura[nombre] || 0;
-  const desde        = puebloBase + culturaExtra;
-  const hasta        = puebloBase + totalExtra;
-  return Math.max(0, (TABLA_HAB[hasta] ?? 0) - (TABLA_HAB[desde] ?? 0));
+export function nivelBase(nombre) {
+  const mitad = habs => Math.floor(Math.max(0, ...habs.map(nivelHab)) / 2);
+  let auto = 0;
+  if (nombre === 'Conocimiento Religioso') auto = mitad(['Rezo']);
+  if (nombre === 'Teoría de la Magia')     auto = mitad(MAGIAS);
+  if (nombre === 'Combate sin Armas')      auto = mitad(ARMAS_CON_MITAD);
+  if (nombre === 'Esquivar')               auto = mitad([...ARMAS_CON_MITAD, 'Combate sin Armas']);
+  return Math.max(basePueblo(nombre), auto);
+}
+
+/** Nivel final de una habilidad */
+export function nivelHab(nombre) {
+  return nivelBase(nombre) + (estado.habilidades?.[nombre] || 0);
+}
+
+/**
+ * Costo en Puntos de Habilidades de los niveles extra.
+ * Orden: nivel gratis → cultura → habilidades (se cobran acá).
+ */
+export function costeHab(nombre, totalExtra) {
+  const base  = nivelBase(nombre);
+  const desde = base + (estado.cultura[nombre] || 0);
+  return Math.max(0, (TABLA_HAB[base + totalExtra] ?? 0) - (TABLA_HAB[desde] ?? 0));
+}
+
+/** Idiomas a elegir: uno por cada habilidad Idioma, y otro en nivel 4 con la Especialización Facilidad */
+export const IDIOMAS_HAB = ['Idioma', 'Idioma 2', 'Idioma 3'];
+export function slotsIdioma() {
+  return IDIOMAS_HAB.filter(h => nivelHab(h) > 0).flatMap(h =>
+    estado.especializaciones?.[h] === 'Facilidad'
+      ? [{ key: h, nivel: nivelHab(h) }, { key: h + ' (Facilidad)', nivel: 4 }]
+      : [{ key: h, nivel: nivelHab(h) }]);
 }
 
 /** Suma total de Puntos de Habilidades gastados */
-export function puntosHabGastados(habsPueblo) {
-  // Reemplazar 'Tipo de Arma a Elegir' por el arma real para el cálculo de base
-  const habsEfectivas = (habsPueblo || []).map(h =>
-    h === 'Tipo de Arma a Elegir' && estado.armaElegida ? estado.armaElegida : h
-  );
-  return Object.entries(estado.habilidades).reduce((acc, [nombre, habExtra]) => {
-    return acc + costeHab(nombre, habExtra, habsEfectivas);
-  }, 0);
+export function puntosHabGastados() {
+  return Object.entries(estado.habilidades).reduce((acc, [nombre, extra]) => acc + costeHab(nombre, extra), 0);
+}
+
+/** Valor mínimo de una característica al crear: el del pueblo, 4 si es destacada, 2 el resto */
+export function minCarac(nombre, pueblo) {
+  return pueblo?.carac_min?.[nombre] ?? ((pueblo?.destacadas || []).includes(nombre) ? 4 : 2);
 }
 
 // ── PUNTOS DE CULTURA ─────────────────────────────────────────────────────────
@@ -115,7 +166,7 @@ export function calcularPuntosCultura(sabiduría, culturaEspecial) {
 export function puntosCulturaGastados() {
   return Object.entries(estado.cultura).reduce((acc, [nombre, culturaExtra]) => {
     if (!culturaExtra) return acc;
-    const puebloBase = (estado.habilidadesPueblo || []).includes(nombre) ? 5 : 0;
+    const puebloBase = nivelBase(nombre);
     const desde      = puebloBase;
     const hasta      = puebloBase + culturaExtra;
     return acc + Math.max(0, (TABLA_HAB[hasta] ?? 0) - (TABLA_HAB[desde] ?? 0));
@@ -131,44 +182,122 @@ export function calcularBase(formula, stats) {
   return Math.floor(sum / found.length);
 }
 
+/**
+ * Objetivo del chequeo (nivel + característica), como texto.
+ * "(A + B)/2" es un promedio; "A / B" significa una u otra según la situación → "12 / 9".
+ */
+export function chequeoTexto(formula, stats, nivel) {
+  if (formula.startsWith('(')) return String(calcularBase(formula, stats) + nivel);
+  const vals = formula.split('/').map(c => (stats[c.trim()] || 0) + nivel);
+  return vals.every(v => v === vals[0]) ? String(vals[0]) : vals.join(' / ');
+}
+
+// ── MODIFICADORES POR VENTAJAS ────────────────────────────────────────────────
+/** Modificadores de las ventajas elegidas (los usan el creador y la hoja) */
+export function calcularModsVentajas() {
+  const ids = new Set(estado.ventajas || []);
+  const opc = id => estado.ventajasOpc?.[id] || 0;
+  const mods = {
+    fe_min:           2,   // mínimo normal
+    fe_max:           4,   // máximo normal
+    pts_hab_combate:  0,   // pts extra solo para combate (Maestro de Armas)
+    pts_hab_libre:    0,   // pts extra no-Sab no-combate (Talentoso)
+    pts_cultura:      0,   // pts extra de cultura (Estudioso)
+    pv_bonus:         0,
+    reaccion_bonus:   0,
+    vc1_bonus:        0,
+    vc2_bonus:        0,
+    esencia_bonus:    0,
+    pts_conocimiento: 0,   // pts extra de Conocimiento (Magia en la Sangre)
+    bendiciones_extra: 0,  // bendiciones extra (Bendecido por los Dioses)
+    rezo_max:         8,
+    magia_max:        8,
+    arma_max:         8,
+    dinero_mult:      1,
+    otros_dioses_gratis: false, // sin -2 en bendiciones de otros dioses de su religión
+  };
+
+  if (ids.has('magia_sangre')) {
+    mods.fe_min     = 1;
+    mods.magia_max  = 9;
+    mods.pts_conocimiento += 2;
+    mods.esencia_bonus += opc('magia_sangre') === 1 ? 4 : 2;   // con 4 o 5 puntos
+  }
+  if (ids.has('bendecido_dioses')) {
+    mods.fe_max   = 5;
+    mods.rezo_max = 9;
+    mods.bendiciones_extra += 1;
+    mods.otros_dioses_gratis = opc('bendecido_dioses') === 1;
+  }
+  if (ids.has('coins_in_pocket')) {
+    mods.dinero_mult = 2 + opc('coins_in_pocket');
+  }
+  if (ids.has('gigante')) {
+    mods.pv_bonus += 4;
+  }
+  if (ids.has('maestro_armas')) {
+    mods.pts_hab_combate += 3;
+    mods.arma_max = 9;
+  }
+  if (ids.has('talentoso')) {
+    mods.pts_hab_libre += 4;
+  }
+  if (ids.has('estudioso')) {
+    mods.pts_cultura += 4;
+  }
+  if (ids.has('reflejos_combate')) {
+    mods.reaccion_bonus += 1;
+  }
+  if (ids.has('resistencia_guerrero')) {
+    mods.vc1_bonus += 1;
+    mods.vc2_bonus += 2;
+  }
+
+  return mods;
+}
+
 // ── DERIVADOS ─────────────────────────────────────────────────────────────────
+/** Característica de cada clase de mago que suma la mitad a la Esencia Mágica */
+const EM_CLASE = { veterano: 'Sabiduría', battle_mage: 'Coraje', bardo_arcano: 'Apariencia' };
+
 export function calcularDerivados(pueblo, mods = {}) {
   const s       = estado.caracteristicas;
   const fuerza  = s['Fuerza']       || 0;
   const agilidad= s['Agilidad']     || 0;
   const intel   = s['Inteligencia'] || 0;
   const sabid   = s['Sabiduría']    || 0;
-  const coraje  = s['Coraje']       || 0;
   const fe      = estado.fe         || 3;
 
   const MOD_FUERZA = { 2:-4, 3:-2, 4:0, 5:0, 6:2, 7:4, 8:6, 9:9, 10:14, 11:18 };
   const pvBase  = 35 + (MOD_FUERZA[fuerza] ?? 0);
   const pvRoll  = estado.pvRoll || 0;
-  const pv      = pvBase + pvRoll + (mods.pv_bonus || 0);
+  const pvExtra = pueblo?.dado_pv_extra ? (estado.pvExtra || 0) : 0;
+  // La Fuerza limita los PV; solo Gigante puede superar ese máximo
+  const MAX_PV  = { 2:40, 3:50, 4:50, 5:60, 6:64, 7:68, 8:72, 9:78, 10:86, 11:94 };
+  const pv      = Math.min(pvBase + pvRoll + pvExtra, MAX_PV[fuerza] ?? Infinity) + (mods.pv_bonus || 0);
 
   const reaccion  = agilidad + intel + (mods.reaccion_bonus || 0);
-  const psangre   = Math.floor(pv / 2);
+  const psangre   = pv;
+  const re        = 1;   // Reserva de Energía inicial
   const bonusEMFe = fe === 1 ? 8 : fe === 2 ? 4 : 0;
-  const esencia   = intel + sabid + bonusEMFe + (mods.esencia_bonus || 0);
-  const defMagia  = sabid;
-  // Puntos de Rezo solo si el personaje tiene la habilidad Rezo
-  const nivelRezo  = Object.keys(estado.habilidades || {}).includes('Rezo')
-    ? (estado.habilidadesPueblo?.includes('Rezo') ? 5 : 0) + (estado.habilidades['Rezo'] || 0)
-    : 0;
-  const ptosRezo   = nivelRezo > 0 ? Math.floor((sabid + coraje) / 2) + fe : 0;
+  const esencia   = intel + sabid + bonusEMFe + (mods.esencia_bonus || 0)
+                  + Math.floor((s[EM_CLASE[estado.claseMago]] || 0) / 2);
+  const defMagia  = { 3: 1, 4: 2, 5: 3 }[fe] || 0;   // Defensa Pasiva contra magia
+  // Puntos de Rezo: 4 con Fe 4, 6 con Fe 5 (si tiene la habilidad). Bendecir suma 2, solo para bendiciones
+  const puedeRezar = nivelHab('Rezo') > 0 && fe >= 4;
+  const ptosRezo   = puedeRezar ? (fe === 5 ? 6 : 4) + (pueblo?.rezo_bonus || 0)
+    + (estado.especializaciones?.['Rezo'] === 'Bendecir' ? 2 : 0) : 0;
+  const dinero     = estado.dineroRoll === null || estado.dineroRoll === undefined ? null
+    : (10 + estado.dineroRoll) * (mods.dinero_mult || 1);
   const ptosCultura = calcularPuntosCultura(sabid, pueblo?.cultura_especial);
-
-  const MAX_PV = { 2:40, 3:50, 4:50, 5:60, 6:64, 7:68, 8:72, 9:78, 10:86, 11:94 };
 
   const vc1b = mods.vc1_bonus || 0;
   const vc2b = mods.vc2_bonus || 0;
-  const vc = {
-    cabeza:  { vc1: Math.floor(pv * 0.50) + vc1b, vc2: Math.floor(pv * 0.25) + vc2b },
-    pecho:   { vc1: Math.floor(pv * 0.50) + vc1b, vc2: Math.floor(pv * 0.25) + vc2b },
-    brazos:  { vc1: Math.floor(pv * 0.40) + vc1b, vc2: Math.floor(pv * 0.20) + vc2b },
-    piernas: { vc1: Math.floor(pv * 0.40) + vc1b, vc2: Math.floor(pv * 0.20) + vc2b },
-  };
+  // VC1: mitad de los PV en el cuerpo, un cuarto en cabeza y extremidades. VC2: la mitad del VC1
+  const valores = vc1 => ({ vc1: vc1 + vc1b, vc2: Math.floor(vc1 / 2) + vc2b });
+  const extremidad = valores(Math.floor(pv / 4));
+  const vc = { cabeza: extremidad, pecho: valores(Math.floor(pv / 2)), brazos: extremidad, piernas: extremidad };
 
-  return { pv, pvBase, reaccion, psangre, esencia, defMagia, ptosRezo, ptosCultura, vc,
+  return { pv, pvBase, pvExtra, reaccion, psangre, re, dinero, esencia, defMagia, ptosRezo, ptosCultura, vc,
            pvMax: MAX_PV[fuerza] ?? 0 };
 }
