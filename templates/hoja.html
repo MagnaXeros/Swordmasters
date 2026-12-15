@@ -5,312 +5,36 @@
   <title>Swordmasters — Hoja de Personaje</title>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Cinzel+Decorative:wght@400;700&family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --ink:#1a1208; --ink2:#2d2010; --parch:#f5edd8; --parch2:#ede0c4;
-      --border:#8b6914; --border2:#c9a84c; --muted:#7a6040; --radius:3px;
-    }
-    *{box-sizing:border-box;margin:0;padding:0;}
-    body{background:#2a2010;font-family:'IM Fell English',Georgia,serif;color:var(--ink);min-height:100vh;}
-    .toolbar{background:#1a1208;border-bottom:2px solid var(--border);padding:8px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;}
-    .toolbar-btn{font-family:'Cinzel',serif;font-size:.72rem;letter-spacing:.08em;padding:6px 14px;border:1px solid var(--border2);background:transparent;color:var(--border2);cursor:pointer;border-radius:var(--radius);transition:background .15s;}
-    .toolbar-btn:hover{background:rgba(201,168,76,.15);}
-    .toolbar-btn.primary{background:var(--border);color:var(--parch);border-color:var(--border);}
-    .toolbar-btn.primary:hover{background:var(--border2);}
-    .hoja-outer{max-width:880px;margin:16px auto;padding:0 12px 40px;}
-    .hoja-page{background:var(--parch);border:3px solid var(--border);box-shadow:inset 0 0 40px rgba(139,105,20,.12),0 8px 40px rgba(0,0,0,.6),0 0 0 6px #1a1208,0 0 0 8px var(--border);position:relative;padding:18px 20px 20px;}
-    .hoja-page::before,.hoja-page::after{content:'✦';position:absolute;font-size:1rem;color:var(--border);line-height:1;}
-    .hoja-page::before{top:6px;left:10px;}
-    .hoja-page::after{bottom:6px;right:10px;}
-    .hoja-header{text-align:center;border-bottom:2px solid var(--border);padding-bottom:10px;margin-bottom:12px;}
-    .hoja-title{font-family:'Cinzel Decorative',serif;font-size:1.9rem;font-weight:700;color:var(--ink2);letter-spacing:.06em;line-height:1;}
-    .hoja-title-deco{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:4px;}
-    .hoja-sword{color:var(--border);font-size:1.1rem;}
-    .hoja-identity{display:grid;grid-template-columns:2fr 2fr 1fr;gap:0 20px;margin-top:8px;}
-    .id-field{display:flex;align-items:baseline;gap:6px;border-bottom:1.5px solid var(--ink);padding-bottom:2px;}
-    .id-label{font-family:'Cinzel',serif;font-size:.65rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;}
-    .id-value{font-family:'Cinzel',serif;font-size:.95rem;font-weight:600;color:var(--ink);flex:1;}
-    .hoja-body{display:grid;grid-template-columns:210px 1fr;gap:10px;margin-bottom:10px;}
-    .sec-title{font-family:'Cinzel',serif;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);border-bottom:1px solid var(--border);padding-bottom:3px;margin-bottom:6px;}
-    .sec-box{border:1.5px solid var(--border);border-radius:var(--radius);padding:7px 8px;margin-bottom:8px;background:rgba(255,255,255,.18);}
-    .carac-table{width:100%;border-collapse:collapse;}
-    .carac-table td,.carac-table th{padding:2px 3px;font-size:.72rem;vertical-align:middle;}
-    .carac-table th{font-family:'Cinzel',serif;font-size:.52rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;text-align:center;border-bottom:1px solid var(--border);padding-bottom:3px;}
-    .carac-name{font-family:'Cinzel',serif;font-size:.72rem;font-weight:600;color:var(--ink2);}
-    .carac-circle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border:1.5px solid var(--border);border-radius:50%;font-family:'Cinzel',serif;font-size:.85rem;font-weight:700;color:var(--ink);background:rgba(255,255,255,.3);margin:0 auto;}
-    .carac-line{text-align:center;font-family:'Cinzel',serif;font-size:.75rem;}
-    .carac-tag{font-size:.5rem;color:var(--muted);font-style:italic;text-align:center;}
-    .fe-circles{display:flex;gap:4px;align-items:flex-end;}
-    .fe-dot{display:flex;flex-direction:column;align-items:center;gap:1px;}
-    .fe-dot-circle{width:24px;height:24px;border:1.5px solid var(--border);border-radius:50%;background:rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;}
-    .fe-dot-circle.active{background:var(--border);color:var(--parch);}
-    .fe-dot-sub{font-size:.48rem;color:var(--muted);font-family:'Cinzel',serif;}
-    .derivados-row{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px;}
-    .deriv-item{text-align:center;}
-    .deriv-label{font-family:'Cinzel',serif;font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;}
-    .deriv-circle{width:36px;height:36px;border:1.5px solid var(--border);border-radius:50%;background:rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:.9rem;font-weight:700;margin:0 auto;}
-    .pv-section{text-align:center;margin-bottom:0;}
-    .pv-label{font-family:'Cinzel',serif;font-size:.58rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px;}
-    .pv-circle{width:62px;height:62px;border:2px solid var(--border);border-radius:50%;background:rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;font-size:1.3rem;font-weight:700;margin:0 auto;}
-    .vc-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:3px;}
-    .vc-item{display:flex;align-items:center;gap:4px;font-size:.62rem;font-family:'Cinzel',serif;}
-    .vc-loc{color:var(--muted);text-transform:uppercase;font-size:.52rem;min-width:38px;}
-    .vc-val{font-weight:700;color:var(--ink);}
-    .combat-table{width:100%;border-collapse:collapse;font-size:.65rem;}
-    .combat-table th{font-family:'Cinzel',serif;font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--border);padding:2px 3px;text-align:center;}
-    .combat-table td{padding:3px;border-bottom:1px dotted #c9a84c44;vertical-align:middle;}
-    .combat-table td.bold{font-family:'Cinzel',serif;font-weight:700;font-size:.72rem;text-align:center;}
-    .armadura-grid{display:grid;grid-template-columns:auto 1fr 1fr 1fr;gap:2px 4px;align-items:center;font-size:.62rem;}
-    .arm-loc{font-family:'Cinzel',serif;font-size:.58rem;color:var(--ink2);font-weight:600;}
-    .arm-circle{width:18px;height:18px;border:1px solid var(--border);border-radius:50%;background:rgba(255,255,255,.3);margin:0 auto;}
-    .arm-header{font-family:'Cinzel',serif;font-size:.48rem;color:var(--muted);text-align:center;text-transform:uppercase;letter-spacing:.04em;}
-    .habs-table{width:100%;border-collapse:collapse;font-size:.65rem;}
-    .habs-table th{font-family:'Cinzel',serif;font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--border);padding:2px 3px;text-align:center;}
-    .habs-table th:first-child,.habs-table th:nth-child(2){text-align:left;}
-    .habs-table td{padding:2px 3px;border-bottom:1px dotted #c9a84c44;vertical-align:middle;}
-    .hab-star{color:var(--border);font-size:.65rem;}
-    .hab-name{font-family:'IM Fell English',serif;font-size:.72rem;}
-    .hab-val{font-family:'Cinzel',serif;font-size:.72rem;font-weight:700;text-align:center;}
-    .hab-chq{font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;color:var(--ink2);}
-    .detalles{columns:2;column-gap:14px;}
-    .detalle{padding:3px 0;border-bottom:1px dotted #c9a84c44;}
-    #p-maestrias .detalle,#p-canciones .detalle{break-inside:avoid;}
-    .detalle b{font-family:'Cinzel',serif;font-size:.63rem;}
-    .detalle em{color:var(--muted);font-size:.55rem;}
-    .detalle p{font-size:.58rem;color:var(--muted);line-height:1.35;margin:0;}
-    .hoja-bottom{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
-    .spell-table{width:100%;border-collapse:collapse;font-size:.62rem;}
-    .spell-table th{font-family:'Cinzel',serif;font-size:.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-bottom:1px solid var(--border);padding:2px 3px;text-align:center;}
-    .spell-table th:first-child{text-align:left;}
-    .spell-table td{padding:2px 3px;border-bottom:1px dotted #c9a84c44;vertical-align:middle;}
-    .spell-name{font-family:'IM Fell English',serif;font-size:.7rem;}
-    .vd-list{font-size:.68rem;line-height:1.7;padding-left:10px;}
-    .vd-list li{list-style:none;padding-left:8px;position:relative;}
-    .vd-list li::before{content:'✦';position:absolute;left:-2px;color:var(--border);font-size:.5rem;top:3px;}
-    .hoja-divider{text-align:center;color:var(--border);font-size:.7rem;letter-spacing:.3em;margin:8px 0;opacity:.7;}
-    .hoja-footer{display:flex;justify-content:space-between;margin-top:10px;font-family:'Cinzel',serif;font-size:.55rem;color:var(--muted);border-top:1px solid var(--border);padding-top:5px;}
-    #hoja-error{display:none;text-align:center;padding:60px;color:var(--border2);font-family:'Cinzel',serif;}
-    @media print{body{background:white;}.toolbar{display:none !important;}.hoja-outer{margin:0;padding:0;max-width:100%;}.hoja-page{box-shadow:none;border:2px solid #888;margin:0;}}
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/hoja.css') }}" />
 </head>
 <body>
 
-  <div class="toolbar no-print">
-    <button class="toolbar-btn" id="btn-volver">← Volver al creador</button>
-    <div style="display:flex;gap:8px">
-      <button class="toolbar-btn" id="btn-exportar">Exportar JSON</button>
-      <button class="toolbar-btn primary" id="btn-imprimir">Imprimir / PDF</button>
+  <div class="toolbar">
+    <button id="btn-volver">← Volver al creador</button>
+    <div class="toolbar-grupo">
+      <button id="btn-figura">Cambiar figura</button>
+      <label><input type="checkbox" id="chk-anexo" checked> Incluir anexo</label>
+      <button id="btn-exportar">Exportar JSON</button>
+      <button id="btn-imprimir" class="primary">Imprimir / PDF</button>
     </div>
   </div>
 
   <div id="hoja-error">
-    <p style="font-size:1.2rem">No hay personaje guardado.</p>
-    <p style="margin-top:10px"><a href="/" style="color:var(--border2)">← Crear un personaje</a></p>
+    <p>No hay personaje guardado.</p>
+    <p><a href="/">← Crear un personaje</a></p>
   </div>
 
-  <div class="hoja-outer">
-  <div class="hoja-page">
-
-    <!-- HEADER -->
-    <div class="hoja-header">
-      <div class="hoja-title-deco">
-        <span class="hoja-sword">⚔</span>
-        <span class="hoja-title">Swordmasters</span>
-        <span class="hoja-sword">⚔</span>
-      </div>
-      <div class="hoja-identity">
-        <div class="id-field"><span class="id-label">Nombre</span><span class="id-value" id="p-nombre">—</span></div>
-        <div class="id-field"><span class="id-label">Pueblo</span><span class="id-value" id="p-pueblo">—</span></div>
-        <div class="id-field"><span class="id-label">Nivel</span><span class="id-value">1</span></div>
-      </div>
-    </div>
-
-    <!-- BODY -->
-    <div class="hoja-body">
-
-      <!-- LEFT -->
-      <div>
-        <div class="sec-box">
-          <div class="sec-title">Características</div>
-          <table class="carac-table">
-            <thead><tr><th style="text-align:left">—</th><th>Total</th><th>Chequeo</th><th>Modif.</th></tr></thead>
-            <tbody id="carac-tbody"></tbody>
-          </table>
-        </div>
-        <div class="sec-box">
-          <div class="sec-title">Idiomas</div>
-          <div id="p-idiomas" style="font-size:.68rem;line-height:1.7">—</div>
-        </div>
-        <div class="sec-box">
-          <div class="sec-title">Ventajas</div>
-          <ul class="vd-list" id="p-ventajas"></ul>
-        </div>
-        <div class="sec-box">
-          <div class="sec-title">Defectos</div>
-          <ul class="vd-list" id="p-defectos"></ul>
-        </div>
-      </div>
-
-      <!-- RIGHT -->
-      <div>
-        <!-- Fe + derivados -->
-        <div class="sec-box">
-          <div style="display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-bottom:10px;">
-            <div>
-              <div class="sec-title" style="margin-bottom:5px">Fe</div>
-              <div class="fe-circles" id="fe-circles"></div>
-            </div>
-            <div class="derivados-row" style="margin-bottom:0">
-              <div class="deriv-item"><div class="deriv-label">RE</div><div class="deriv-circle" id="d-re">—</div></div>
-              <div class="deriv-item"><div class="deriv-label">Reacción</div><div class="deriv-circle" id="d-reaccion">—</div></div>
-              <div class="deriv-item"><div class="deriv-label">EM</div><div class="deriv-circle" id="d-esencia">—</div></div>
-              <div class="deriv-item"><div class="deriv-label">Def. Magia</div><div class="deriv-circle" id="d-defmagia">—</div></div>
-              <div class="deriv-item"><div class="deriv-label">Pts. Rezo</div><div class="deriv-circle" id="d-rezo">—</div></div>
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;">
-            <div class="pv-section">
-              <div class="pv-label">Puntos de Vida</div>
-              <div class="pv-circle" id="d-pv">—</div>
-              <div style="font-size:.5rem;color:var(--muted);font-family:'Cinzel',serif;margin-top:3px;text-align:center;">Sangrado: <span id="d-psangre" style="font-weight:700;">—</span></div>
-            </div>
-            <div>
-              <div class="sec-title">Valores Críticos (VC1 / VC2)</div>
-              <div class="vc-grid">
-                <div class="vc-item"><span class="vc-loc">Cuerpo</span><span class="vc-val" id="vc-pecho">—</span></div>
-                <div class="vc-item"><span class="vc-loc">Cabeza</span><span class="vc-val" id="vc-cabeza">—</span></div>
-                <div class="vc-item"><span class="vc-loc">Brazos</span><span class="vc-val" id="vc-brazos">—</span></div>
-                <div class="vc-item"><span class="vc-loc">Piernas</span><span class="vc-val" id="vc-piernas">—</span></div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Armas -->
-        <div class="sec-box">
-          <div class="sec-title">Armas y Maestrías</div>
-          <table class="combat-table">
-            <thead><tr><th style="text-align:left;min-width:90px">Arma</th><th>Nv</th><th>Car.</th><th>Tot.</th><th>Mod.</th><th>Ataque</th><th>Daño</th><th>Defensa</th></tr></thead>
-            <tbody id="armas-tbody"></tbody>
-          </table>
-        </div>
-
-        <!-- Esquivar + Armadura -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <div class="sec-box">
-            <div class="sec-title">Esquivar</div>
-            <table class="combat-table">
-              <thead><tr><th>Nv</th><th>Car.</th><th>Tot.</th><th>Mod.</th><th>Def.</th></tr></thead>
-              <tbody><tr>
-                <td id="esq-nivel" class="bold">—</td>
-                <td id="esq-car" class="bold">—</td>
-                <td id="esq-tot" class="bold">—</td>
-                <td class="bold">—</td><td class="bold">—</td>
-              </tr></tbody>
-            </table>
-          </div>
-          <div class="sec-box">
-            <div class="sec-title">Armadura</div>
-            <div class="armadura-grid">
-              <div></div><div class="arm-header">Filo</div><div class="arm-header">Punz.</div><div class="arm-header">Cont.</div>
-              <div class="arm-loc">Cabeza</div><div class="arm-circle"></div><div class="arm-circle"></div><div class="arm-circle"></div>
-              <div class="arm-loc">Cuerpo</div><div class="arm-circle"></div><div class="arm-circle"></div><div class="arm-circle"></div>
-              <div class="arm-loc">Brazos</div><div class="arm-circle"></div><div class="arm-circle"></div><div class="arm-circle"></div>
-              <div class="arm-loc">Piernas</div><div class="arm-circle"></div><div class="arm-circle"></div><div class="arm-circle"></div>
-            </div>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px;">
-        <div class="sec-box">
-          <div class="sec-title">Religión</div>
-          <div id="p-creencia" style="font-size:.68rem;line-height:1.5">—</div>
-        </div>
-        <div class="sec-box">
-          <div class="sec-title">Dinero y equipo</div>
-          <div id="p-equipo" style="font-size:.64rem;line-height:1.45">—</div>
-        </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="hoja-divider">✦ ── ── ✦ ── ── ✦</div>
-
-    <!-- HABILIDADES -->
-    <div class="sec-box" style="margin-bottom:10px;">
-      <div class="sec-title">Habilidades</div>
-      <table class="habs-table" id="tbl-habs">
-        <thead><tr>
-          <th style="width:18px;"></th>
-          <th style="text-align:left;">Habilidad</th>
-          <th>Especializ.</th>
-          <th style="width:32px;">Pts</th>
-          <th>Característica</th>
-          <th style="width:58px;">Chequeo</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-
-    <!-- BOTTOM -->
-    <div class="hoja-bottom">
-      <!-- Magia -->
-      <div class="sec-box">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <div class="sec-title" style="margin-bottom:0;">Magia</div>
-          <span style="font-family:'Cinzel',serif;font-size:.65rem;color:var(--ink2);font-weight:700;" id="p-tipo-magia">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;">
-          <div class="deriv-item"><div class="deriv-label">Nivel</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="mag-nivel">—</div></div>
-          <div class="deriv-item"><div class="deriv-label">Car.</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="mag-car">—</div></div>
-          <div class="deriv-item"><div class="deriv-label">Total</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="mag-tot">—</div></div>
-          <div class="deriv-item"><div class="deriv-label">EM</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="mag-em">—</div></div>
-        </div>
-        <div class="sec-title">Hechizos</div>
-        <table class="spell-table">
-          <thead><tr><th style="text-align:left;">Nombre</th><th>Nv</th><th>EM</th><th>Dif.</th><th>Dis.</th></tr></thead>
-          <tbody id="hechizos-tbody"></tbody>
-        </table>
-      </div>
-      <!-- Rezo -->
-      <div class="sec-box">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <div class="sec-title" style="margin-bottom:0;">Rezo</div>
-          <span style="font-family:'Cinzel',serif;font-size:.6rem;color:var(--muted);" id="p-religion">—</span>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;">
-          <div class="deriv-item"><div class="deriv-label">Nivel</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="rezo-nivel">—</div></div>
-          <div class="deriv-item"><div class="deriv-label">Car.</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="rezo-car">—</div></div>
-          <div class="deriv-item"><div class="deriv-label">Total</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="rezo-tot">—</div></div>
-          <div class="deriv-item"><div class="deriv-label">P. Rezo</div><div style="font-family:'Cinzel',serif;font-size:.8rem;font-weight:700;text-align:center;" id="rezo-pts">—</div></div>
-        </div>
-        <div class="sec-title">Bendiciones</div>
-        <div id="p-bendiciones" style="font-size:.68rem;">—</div>
-      </div>
-    </div>
-
-    <!-- TEXTOS DE HECHIZOS, MAESTRÍAS Y CANCIONES -->
-    <div class="sec-box" id="sec-hechizos" style="margin-top:10px;">
-      <div class="sec-title">Textos de los hechizos</div>
-      <div id="p-hechizos" class="detalles"></div>
-    </div>
-    <div class="sec-box" id="sec-maestrias" style="margin-top:10px;">
-      <div class="sec-title">Maestrías</div>
-      <div id="p-maestrias" class="detalles"></div>
-    </div>
-    <div class="sec-box" id="sec-canciones" style="margin-top:10px;">
-      <div class="sec-title">Canciones</div>
-      <div id="p-canciones" class="detalles"></div>
-    </div>
-
-    <div class="hoja-footer">
-      <span>Generado: <span id="p-fecha">—</span></span>
-      <span style="color:var(--border);letter-spacing:.2em;">✦ ✦ ✦</span>
-      <span>ID: <span id="p-id">—</span></span>
-    </div>
-
-  </div>
-  </div>
+  <main id="hoja" data-img="{{ url_for('static', filename='img/') }}" hidden>
+    <!-- Los datos se escriben encima de la hoja oficial desde hoja.js -->
+    <section class="pagina" id="pagina-1" aria-label="Hoja de personaje, página 1"><img alt="" id="fondo-1"></section>
+    <section class="pagina" id="pagina-2" aria-label="Hoja de personaje, página 2"><img alt="" src="{{ url_for('static', filename='img/hoja-2.png') }}"></section>
+    <section class="anexo" id="anexo">
+      <img alt="Swordmasters" class="encabezado" src="{{ url_for('static', filename='img/encabezado.png') }}">
+      <p class="anexo-nombre" id="anexo-nombre"></p>
+      <div id="anexo-cuerpo"></div>
+    </section>
+  </main>
 
   <script type="module" src="{{ url_for('static', filename='js/hoja.js') }}"></script>
 </body>

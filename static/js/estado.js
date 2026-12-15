@@ -30,6 +30,7 @@ export const estado = {
   bendiciones: [],
   dineroRoll: null,       // 4d6
   equipamiento: null,     // índice de la opción elegida
+  figura: 'a',            // silueta de la hoja: 'a' o 'b'
 };
 
 /** Guarda el personaje en sessionStorage */

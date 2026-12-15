@@ -1,0 +1,60 @@
+/* Hoja de personaje: fondo = hoja oficial del manual (A4, 1654 × 2339 unidades).
+   --u es una unidad de esa hoja, así todo escala junto en pantalla y al imprimir. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #2a2010; font-family: 'Crimson Text', Georgia, serif; color: #111; }
+
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 16px; background: #1a1208; border-bottom: 2px solid #8b6914; }
+.toolbar-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.toolbar button { font: 600 .95rem 'Crimson Text', serif; padding: 5px 14px; border: 1px solid #c9a84c; border-radius: 3px; background: transparent; color: #e2c877; cursor: pointer; }
+.toolbar button:hover { background: rgba(201,168,76,.18); }
+.toolbar button.primary { background: #c9a84c; color: #1a1208; }
+.toolbar label { color: #e2c877; font-size: .95rem; cursor: pointer; }
+#hoja-error { display: none; text-align: center; padding: 60px; color: #e2c877; font-size: 1.2rem; line-height: 2; }
+#hoja-error a { color: inherit; }
+
+#hoja { padding: 16px 8px 40px; }
+.pagina, .anexo { width: min(100%, 900px); margin: 0 auto 18px; background: #fff; box-shadow: 0 6px 30px rgba(0,0,0,.6); }
+.pagina { position: relative; aspect-ratio: 1654 / 2339; container-type: inline-size; overflow: hidden; }
+.pagina > img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+.campo {
+  --u: calc(100cqw / 1654);
+  position: absolute;
+  left: calc(var(--x) * var(--u)); width: calc(var(--w) * var(--u));
+  /* --y es el renglón: el texto se apoya justo arriba */
+  bottom: calc((2339 - var(--y) + 2) * var(--u));
+  font-size: calc(var(--s) * var(--u)); line-height: 1.05;
+  font-weight: 600; white-space: nowrap; overflow: hidden; color: #14213d;
+}
+.campo.centro { text-align: center; }
+/* Dentro de un círculo o hexágono: --y es el centro */
+.campo.medio { bottom: auto; top: calc(var(--y) * var(--u)); transform: translateY(-50%); text-align: center; font-weight: 700; }
+
+/* ── Anexo ── */
+.anexo { padding: 28px 38px 38px; }
+.encabezado { display: block; width: 62%; margin: 0 auto 4px; }
+.anexo-nombre { text-align: center; font-size: 1.1rem; font-style: italic; margin-bottom: 12px; }
+.anexo h2 { font: 400 1.65rem 'UnifrakturMaguntia', 'Crimson Text', serif; border-bottom: 2.5px solid #111; margin: 18px 0 8px; break-after: avoid; }
+.anexo .columnas { columns: 2; column-gap: 26px; }
+.entrada { margin-bottom: 9px; font-size: .93rem; line-height: 1.32; }
+.entrada h3 { font-size: 1.02rem; font-weight: 700; break-after: avoid; }
+.entrada h3 small { font-weight: 400; font-style: italic; font-size: .86rem; }
+.entrada p { margin-top: 2px; orphans: 2; widows: 2; }
+.entrada.corta { break-inside: avoid; }
+body.sin-anexo .anexo { display: none; }
+@media (max-width: 640px) { .anexo { padding: 18px; } .anexo .columnas { columns: 1; } .encabezado { width: 90%; } }
+
+@page { size: A4 portrait; margin: 0; }
+@page anexo { size: A4 portrait; margin: 14mm 13mm; }
+@media print {
+  body { background: #fff; }
+  .toolbar { display: none; }
+  #hoja { padding: 0; }
+  .pagina, .anexo { box-shadow: none; margin: 0; }
+  .pagina { width: 210mm; height: 296.9mm; aspect-ratio: auto; break-after: page; }
+  #pagina-2 { break-after: auto; }
+  .anexo { page: anexo; break-before: page; width: auto; padding: 0; }
+  .anexo .columnas { columns: 2; }
+  .entrada { font-size: 9.5pt; }
+  .entrada h3 { font-size: 10.5pt; }
+}

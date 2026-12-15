@@ -752,6 +752,19 @@ EQUIPAMIENTO = [
     _BASE + "Una prenda de buena calidad, libro vacío, pluma y tinta, cuatro velas, dados o cartas. Una daga.",
 ]
 
+# Las mismas opciones, separadas como en la página 2 de la hoja de personaje
+_ARMADURA = ["Gorro de cuero", "Protector de brazos de cuero", "Protector de piernas de cuero", "Peto de cuero o gambesón"]
+EQUIPAMIENTO_HOJA = [
+    {"armadura": _ARMADURA, "armas": ["Cuchillo, garrote o bastón"],
+     "mochila": ["Bota para agua", "10 m de cuerda", "Ganzúas", "Dos antorchas", "Equipo de cocina y marmita", "Pipa y tabaco", "Dados"]},
+    {"armadura": _ARMADURA, "armas": ["Cuchillo, honda o bastón"],
+     "mochila": ["Bota para agua", "Cuatro velas", "Equipo de cocina y marmita", "Bota de vino", "Papiros", "Pluma y tinta"]},
+    {"armadura": _ARMADURA, "armas": ["Cuchillo o bastón", "Arco corto, flechas malas (-2 daño)"],
+     "mochila": ["Bota para agua", "10 m de cuerda", "Dos antorchas", "Pinta de madera", "Artículos para pescar"]},
+    {"armadura": _ARMADURA, "armas": ["Daga"],
+     "mochila": ["Bota para agua", "Prenda de buena calidad", "Libro vacío", "Pluma y tinta", "Cuatro velas", "Dados o cartas"]},
+]
+
 # ── RUTAS ─────────────────────────────────────────────────────────────────────
 
 @app.route('/')
@@ -801,6 +814,7 @@ def api_datos():
         'canciones':           CANCIONES,
         'cancionesPorNivel':   CANCIONES_POR_NIVEL,
         'equipamiento':        EQUIPAMIENTO,
+        'equipamientoHoja':    EQUIPAMIENTO_HOJA,
     })
 
 if __name__ == '__main__':

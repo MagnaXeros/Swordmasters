@@ -10,6 +10,14 @@ PROXIMA = {
 
 VERSIONES = [
     {
+        "version": "2.1", "fecha": "15/12/2026",
+        "titulo": "Hoja de personaje oficial",
+        "cambios": [
+            "La hoja usa las dos páginas del manual, con los datos en cada renglón y las dos figuras para elegir.",
+            "Anexo con los textos de ventajas, maestrías, hechizos, bendiciones y canciones; se puede imprimir sin él.",
+        ],
+    },
+    {
         "version": "2.0", "fecha": "15/12/2026",
         "titulo": "Adaptación al manual de agosto de 2023",
         "cambios": [
