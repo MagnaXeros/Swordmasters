@@ -241,35 +241,48 @@ function elegirDiosUnico() {
 function renderReligion() {
   const cont = document.getElementById('religion-wrap');
   if (!cont || !puebloActual) return;
+  ocultarTooltip();   // el botón que lo mostraba se va a volver a crear
   const comunes = DATOS.religionesPueblo[estado.pueblo] || [];
   const otras   = Object.keys(DATOS.religiones).filter(r => !comunes.includes(r));
-  const op      = (v, actual) => `<option value="${v}" ${v === actual ? 'selected' : ''}>${v}</option>`;
-  const info    = DATOS.religiones[estado.religion];
+  const dioses  = DATOS.religiones[estado.religion]?.dioses || [];
+  const boton   = (tipo, nombre, info) => `
+    <button type="button" class="dios-btn ${estado[tipo] === nombre ? 'selected' : ''}" data-${tipo}="${nombre}" aria-pressed="${estado[tipo] === nombre}">
+      ${nombre}<small>${info.rasgo}</small></button>`;
+  const grupo   = lista => `<div class="dios-grupo">${lista.map(r => boton('religion', r, DATOS.religionesInfo[r])).join('')}</div>`;
+  const elegido = (nombre, info) => `<p><b>${nombre}:</b> ${info.texto}${info.magia ? ` <b>Magia:</b> ${info.magia}` : ''}</p>`;
+
   cont.innerHTML = `
-    <div class="form-row">
-      <div class="form-group">
-        <label for="sel-religion">Religión${estado.fe >= 3 ? '' : ' (opcional con Fe 1–2)'}</label>
-        <select id="sel-religion"><option value="">— Elegí —</option>
-          <optgroup label="Comunes en tu pueblo">${comunes.map(r => op(r, estado.religion)).join('')}</optgroup>
-          <optgroup label="Otras (con una buena historia)">${otras.map(r => op(r, estado.religion)).join('')}</optgroup>
-        </select>
-      </div>
-      ${info?.dioses.length > 1 ? `<div class="form-group">
-        <label for="sel-dios">Dios principal</label>
-        <select id="sel-dios"><option value="">— Elegí —</option>${info.dioses.map(d => op(d, estado.dios)).join('')}</select>
-      </div>` : ''}
-    </div>
-    ${info ? `<p class="text-muted" style="font-style:italic;margin-top:6px">${info.descripcion}</p>` : ''}`;
-  document.getElementById('sel-religion').addEventListener('change', e => {
-    estado.religion = e.target.value || null;
-    elegirDiosUnico();
-    estado.bendiciones = [];
+    <label>Religión${estado.fe >= 3 ? '' : ' (opcional con Fe 1–2)'}</label>
+    <div class="dios-ayuda">Comunes en tu pueblo</div>${grupo(comunes)}
+    <div class="dios-ayuda">Otras, con una buena historia</div>${grupo(otras)}
+    ${dioses.length > 1 ? `
+      <label>Dios principal</label>
+      <div class="dios-ayuda">Es al que le reza tu personaje. Si tenés Rezo, de él salen tus bendiciones.</div>
+      <div class="dios-grupo">${dioses.map(d => boton('dios', d, DATOS.diosesInfo[d])).join('')}</div>` : ''}
+    ${estado.religion ? `<div class="dios-elegido">
+      ${elegido(estado.religion, DATOS.religionesInfo[estado.religion])}
+      ${dioses.length > 1 && estado.dios ? elegido(estado.dios, DATOS.diosesInfo[estado.dios]) : ''}</div>` : ''}`;
+
+  const elegir = (tipo, nombre) => {
+    estado[tipo] = estado[tipo] === nombre ? null : nombre;   // otro clic lo quita
+    if (tipo === 'religion') { elegirDiosUnico(); estado.bendiciones = []; }
     renderReligion();
+    cont.querySelector(`[data-${tipo}="${nombre}"]`).focus({ preventScroll: true });
+    ocultarTooltip();
     actualizarPendientes();
-  });
-  document.getElementById('sel-dios')?.addEventListener('change', e => {
-    estado.dios = e.target.value || null;
-    actualizarPendientes();
+  };
+  cont.querySelectorAll('.dios-btn').forEach(btn => {
+    const tipo   = btn.dataset.dios ? 'dios' : 'religion';
+    const nombre = btn.dataset[tipo];
+    const info   = tipo === 'dios' ? DATOS.diosesInfo[nombre] : DATOS.religionesInfo[nombre];
+    const suyos  = DATOS.religiones[nombre]?.dioses || [];
+    const lista  = suyos.length > 1
+      ? ['Dioses', suyos.map(d => `${d} (${DATOS.diosesInfo[d].rasgo})`)]
+      : ['Bendiciones que da', DATOS.bendiciones.filter(b => b.dios === nombre).map(b => b.nombre)];
+    adjuntarTooltip(btn, `<div class="tt-nombre">${nombre}</div><div class="tt-desc">${info.texto}</div>
+      ${info.magia ? `<div class="tt-section">Qué piensan de la magia</div><div>${info.magia}</div>` : ''}
+      <div class="tt-section">${lista[0]}</div><div>${lista[1].join(', ')}</div>`);
+    btn.addEventListener('click', () => elegir(tipo, nombre));
   });
 }
 
@@ -1202,14 +1215,27 @@ const tooltip = () => {
   return tt;
 };
 
+function ocultarTooltip() {
+  clearTimeout(tooltipTimeout);
+  tooltip().style.opacity = '0';
+}
+
 function adjuntarTooltip(el, htmlContent) {
-  el.addEventListener('mouseenter', (e) => {
+  const mostrar = (e) => {
     clearTimeout(tooltipTimeout);
     const tt = tooltip(); if (!tt) return;
     tt.innerHTML = htmlContent;
     tt.style.cssText = 'position:fixed;z-index:99999;pointer-events:none;display:block;width:max-content;max-width:360px;background:#1a1610;border:1px solid #c9a84c55;border-radius:8px;padding:12px 14px;box-shadow:0 8px 32px rgba(0,0,0,.7);font-size:.82rem;line-height:1.45;color:#e8dcc8;opacity:1;';
     posicionarTooltip(e);
+  };
+  el.addEventListener('mouseenter', mostrar);
+  // Con el teclado (Tab) aparece debajo del botón
+  el.addEventListener('focus', () => {
+    if (!el.matches(':focus-visible')) return;
+    const r = el.getBoundingClientRect();
+    mostrar({ clientX: r.left, clientY: r.bottom });
   });
+  el.addEventListener('blur', ocultarTooltip);
   el.addEventListener('mousemove', posicionarTooltip);
   el.addEventListener('mouseleave', () => {
     tooltipTimeout = setTimeout(() => { const tt=tooltip(); if(tt) tt.style.opacity='0'; }, 80);

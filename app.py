@@ -1,7 +1,7 @@
 import os
 from flask import Flask, render_template, jsonify
 from datos_manual import (
-    MAESTRIAS, CANCIONES, CANCIONES_POR_NIVEL, RELIGIONES, RELIGIONES_PUEBLO, BENDICIONES,
+    MAESTRIAS, CANCIONES, CANCIONES_POR_NIVEL, RELIGIONES, RELIGIONES_INFO, DIOSES_INFO, RELIGIONES_PUEBLO, BENDICIONES,
     HECHIZOS_BLANCA, HECHIZOS_NEGRA, HECHIZOS_ARCANA, CLASES_MAGO,
 )
 from versiones import PROXIMA, VERSIONES
@@ -807,6 +807,8 @@ def api_datos():
         'tablaMaestrias':      TABLA_MAESTRIAS,
         'maxMaestrias':        MAX_MAESTRIAS,
         'religiones':          RELIGIONES,
+        'religionesInfo':      RELIGIONES_INFO,
+        'diosesInfo':          DIOSES_INFO,
         'bendiciones':         BENDICIONES,
         'bendicionesPorNivel': BENDICIONES_POR_NIVEL,
         'religionesPueblo':    RELIGIONES_PUEBLO,

@@ -803,21 +803,12 @@ CANCIONES = [{'nombre': 'Balada de Trian',
 
 CANCIONES_POR_NIVEL = {3: 1, 4: 2, 5: 3, 6: 4, 7: 5, 8: 7, 9: 10, 10: 15, 11: 20}
 
-RELIGIONES = {'Dios Único': {'descripcion': 'La religión con más seguidores del continente; su iglesia e Inquisición persiguen la magia.',
-                'dioses': ['Dios Único']},
- 'Dios Blanco': {'descripcion': 'Dios pacífico y bondadoso de los athrians: ayudar al prójimo, estudiar y buscar el conocimiento.',
-                 'dioses': ['Dios Blanco']},
- 'Dioses de Snoteikan': {'descripcion': 'Blodgur, dios de la guerra; Aerys, de los caídos, la familia y el hogar; Holtreinn, del mar y la tormenta; '
-                                        'Veidimar, de la caza.',
-                         'dioses': ['Blodgur', 'Aerys', 'Holtreinn', 'Veidimar']},
- 'Dioses de Gemiland': {'descripcion': 'Tres entidades en equilibrio: Iverna, la tierra; Yogf, el día; Mielath, la noche.',
-                        'dioses': ['Iverna', 'Yogf', 'Mielath']},
- 'Dioses de Ceotenth': {'descripcion': 'Mathaire, diosa madre de la naturaleza; Lightvan, del día y la justicia; Oiche, de la noche; Slainrath, de '
-                                       'la música y la suerte.',
-                        'dioses': ['Mathaire', 'Lightvan', 'Oiche', 'Slainrath']},
- 'Dioses del Este': {'descripcion': 'Ors, de la montaña; Gijnin, del viento; Gargavvan, de la vida y la muerte; Hugrr, sangriento; Multure, de las '
-                                    'pesadillas; Valathea, de la protección y el comercio.',
-                     'dioses': ['Ors', 'Gijnin', 'Gargavvan', 'Hugrr', 'Multure', 'Valathea']}}
+RELIGIONES = {'Dios Único': {'dioses': ['Dios Único']},
+ 'Dios Blanco': {'dioses': ['Dios Blanco']},
+ 'Dioses de Snoteikan': {'dioses': ['Blodgur', 'Aerys', 'Holtreinn', 'Veidimar']},
+ 'Dioses de Gemiland': {'dioses': ['Iverna', 'Yogf', 'Mielath']},
+ 'Dioses de Ceotenth': {'dioses': ['Mathaire', 'Lightvan', 'Oiche', 'Slainrath']},
+ 'Dioses del Este': {'dioses': ['Ors', 'Gijnin', 'Gargavvan', 'Hugrr', 'Multure', 'Valathea']}}
 
 RELIGIONES_PUEBLO = {'Antiriano': ['Dios Único', 'Dioses del Este', 'Dioses de Ceotenth', 'Dioses de Gemiland'],
  'Athrian': ['Dios Blanco'],
@@ -4790,3 +4781,38 @@ CLASES_MAGO = [{'id': 'cauteloso',
   'descripcion': '+Apariencia/2 a la EM. Con Música 5+, una vez por día das +3 a una tirada propia o de un aliado. Mitad de Dificultad en los '
                  'hechizos de canto y palabras.'}]
 
+# Explicación de cada religión y dios para el paso 1 (manual, págs. 149 a 155).
+# "magia": qué piensan sus fieles de la magia.
+RELIGIONES_INFO = {
+    "Dios Único": {"rasgo": "la iglesia más fuerte", "texto": "La religión más fuerte del continente, con más de 1700 años. Sus fieles adoran a un solo dios, guiados por santos como San Jormath y Santa Santherin. Su enemigo es Demonis, una entidad del mal.",
+                   "magia": "La condena toda. La Inquisición persigue a los magos, sobre todo a los de Magia Negra."},
+    "Dios Blanco": {"rasgo": "paz y conocimiento", "texto": "La trajeron los athrians de tierras lejanas. Su dios es pacífico y bondadoso: pide ayudar al prójimo y estudiar siempre, y promete la vida eterna del espíritu a quien obra bien.",
+                    "magia": "No la acepta, pero rara vez recurre a la violencia contra los magos."},
+    "Dioses de Snoteikan": {"rasgo": "guerra y honor", "texto": "Sin libro sagrado ni reglas escritas: se transmite de palabra. Los snoteikanos honran a sus dioses combatiendo, y quien muere luchando bien queda para siempre como una estrella.",
+                            "magia": "Respetan la Arcana y la Blanca, de lejos. La Negra se persigue."},
+    "Dioses de Gemiland": {"rasgo": "equilibrio y naturaleza", "texto": "Tres entidades milenarias en equilibrio: el día, la noche y la tierra. Sus fieles respetan mucho la naturaleza y el ciclo del alma, que vuelve a la tierra después de la muerte.",
+                           "magia": "Algunos la aceptan, sobre todo la Arcana; muchos la temen y la combaten."},
+    "Dioses de Ceotenth": {"rasgo": "los antiguos dioses", "texto": "Los primeros dioses de la Isla de la Niebla, parecidos en espíritu a los de Gemiland. El avance del Dios Único los fue dejando en el olvido, y eso trae conflictos en la isla.",
+                           "magia": "Muchos aceptan un uso limitado, sobre todo de la Arcana. La Negra es un insulto a los dioses."},
+    "Dioses del Este": {"rasgo": "oscuros y olvidados", "texto": "Los adoraron pueblos enteros y hoy casi no se recuerdan sus nombres. Son temidos, pero todavía hay quienes los invocan. Cada uno tiene su propio culto."},
+}
+
+DIOSES_INFO = {
+    "Blodgur":   {"rasgo": "la guerra", "texto": "El Dios Rojo, entidad suprema del norte. Mira cada combate desde su montura, el lobo gigante Ulfkjemperth, y juzga el valor de quienes pelean."},
+    "Aerys":     {"rasgo": "el hogar y los caídos", "texto": "Esposa de Blodgur. Lleva al firmamento el alma de quienes murieron luchando bien, cuida de la familia y el hogar, y acompaña a los que mueren fuera del combate."},
+    "Holtreinn": {"rasgo": "el mar y las tormentas", "texto": "Dios del mar y las tormentas."},
+    "Veidimar":  {"rasgo": "la caza", "texto": "Diosa de la caza y la comida."},
+    "Iverna":    {"rasgo": "la tierra", "texto": "La esencia de la tierra, los lagos, la montaña, los animales y el bosque. Así como da, quita: brinda refugio, alimento y protección, y también devuelve a la tierra el alma de los muertos."},
+    "Yogf":      {"rasgo": "el día", "texto": "El día. Si alguien muere con luz, Yogf vigila su alma hasta que llega la noche."},
+    "Mielath":   {"rasgo": "la noche", "texto": "La noche. Recibe el alma de quienes murieron de día y la conduce hasta los brazos de Iverna."},
+    "Mathaire":  {"rasgo": "la naturaleza", "texto": "La Diosa Madre: la vida y la muerte, la tierra, los ríos, la caza y los animales. Recibe a sus creyentes al morir para que vivan con ella en el viento, los ríos y los árboles. Se la representa rodeada de animales salvajes, con un bastón de roble."},
+    "Lightvan":  {"rasgo": "el día y la justicia", "texto": "Dios del día, de la vida y de la justicia."},
+    "Oiche":     {"rasgo": "la noche y la protección", "texto": "Diosa de la noche y la protección."},
+    "Slainrath": {"rasgo": "la música y la suerte", "texto": "Pareja de Mathaire. Dios de las festividades, la abundancia, la suerte, la fertilidad y la música."},
+    "Ors":       {"rasgo": "la montaña", "texto": "El espíritu de las montañas, invocado por clanes de Montañeses y Gragdaraz. Protege a quien entiende la fuerza de la montaña y descarga su ira sobre quien no la respeta."},
+    "Gijnin":    {"rasgo": "el viento", "texto": "Diosa del viento, adorada por guerreros y guerreras de las planicies del Este. Se la representa como una guerrera alta de largos cabellos negros, con su lanza Sivea y sus halcones Xioth y Beltrith."},
+    "Gargavvan": {"rasgo": "la vida y la muerte", "texto": "Un ser altísimo de rostro inexpresivo, con una calavera en una mano y una daga ondulada en la otra. Para sus fieles la muerte es un paso más, y la honran sin miedo. Muchos le temen, porque se lo asocia a rituales oscuros."},
+    "Hugrr":     {"rasgo": "la sangre y el combate", "texto": "Dios sangriento de las montañas, adorado por muchos guerreros. A sus creyentes se los teme en el campo de batalla por su salvajismo."},
+    "Multure":   {"rasgo": "las pesadillas y el miedo", "texto": "Dios de los sueños y las pesadillas, la noche, el infortunio y el miedo. Se lo representa montado en un enorme dragón negro, o como el propio dragón. Sus pocos fieles suelen ser perseguidos como brujos."},
+    "Valathea":  {"rasgo": "la protección y el comercio", "texto": "Diosa de la protección, la suerte, el comercio y la abundancia. Se la representa como una mujer muy bella, de pelo plateado y mirada hipnotizante."},
+}

@@ -446,6 +446,20 @@ select option { background: var(--surface2); }
 .vd-item-costo .costo-desc { color: var(--muted); font-size: .72rem; }
 .vd-item-d20 { font-size: .7rem; color: var(--muted); font-family: 'Cinzel', serif; }
 
+/* ── RELIGIÓN Y DIOS ── */
+.dios-ayuda { font-size: .8rem; color: var(--muted); font-style: italic; margin: 4px 0; }
+.dios-grupo { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.dios-btn {
+  font-family: 'Cinzel', serif; font-size: .84rem; text-align: left; cursor: pointer;
+  padding: 7px 12px; border: 1px solid var(--border); border-radius: 6px;
+  background: transparent; color: var(--text);
+}
+.dios-btn small { display: block; font-family: inherit; font-size: .7rem; color: var(--muted); }
+.dios-btn:hover, .dios-btn:focus-visible { border-color: var(--gold); }
+.dios-btn.selected { border-color: var(--gold); background: rgba(201,168,76,.14); color: var(--gold-glow); }
+.dios-elegido { border-left: 2px solid var(--gold-dim); padding-left: 12px; font-size: .92rem; line-height: 1.45; }
+.dios-elegido p + p { margin-top: 6px; }
+
 /* ── TOOLTIP ── */
 .vd-tooltip {
   position: fixed; z-index: 9999;

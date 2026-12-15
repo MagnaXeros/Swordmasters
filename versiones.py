@@ -10,6 +10,13 @@ PROXIMA = {
 
 VERSIONES = [
     {
+        "version": "2.2", "fecha": "15/12/2026",
+        "titulo": "Religiones y dioses explicados",
+        "cambios": [
+            "La religión y el dios principal se eligen con botones; al pasar el mouse se ve quién es cada uno, qué piensan de la magia y qué bendiciones da.",
+        ],
+    },
+    {
         "version": "2.1", "fecha": "15/12/2026",
         "titulo": "Hoja de personaje oficial",
         "cambios": [
