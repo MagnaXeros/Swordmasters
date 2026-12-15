@@ -36,7 +36,7 @@ export function haySinGuardar() {
 /** Reemplaza el personaje en pantalla (null = empezar uno nuevo) */
 export function abrirPersonaje(datos) {
   if (datos) guardar(datos); else borrarGuardado();
-  window.location.reload();
+  window.location.href = '/';   // el creador, que deriva a /subir si ya pasó del nivel 1
 }
 
 // ── CÓDIGO QUE VIAJA EN EL PDF ────────────────────────────────────────────────
@@ -94,19 +94,22 @@ function revisar(datos, DATOS) {
       && (inicial[k] === null ? ['null', 'number', 'string'].includes(tipo(datos[k])) : tipo(datos[k]) === tipo(inicial[k]));
     limpio[k] = vale ? limpiar(datos[k]) : inicial[k];
   });
+  const tope = Math.max(...Object.keys(DATOS.niveles).map(Number));
+  if (!Number.isInteger(limpio.nivel) || limpio.nivel < 1 || limpio.nivel > tope) limpio.nivel = 1;
   limpio.id = null;   // entra como personaje nuevo: no pisa ninguno de la lista
   return limpio;
 }
 const ESTADO_INICIAL = JSON.parse(JSON.stringify(estado));   // este módulo se carga antes de tocar el estado
 
 // ── BARRA DEL CREADOR ─────────────────────────────────────────────────────────
-export function iniciarGuardados(DATOS) {
+/** sinGuardar: cómo saber si hay cambios que se perderían (en la subida de nivel son otros) */
+export function iniciarGuardados(DATOS, sinGuardar = haySinGuardar) {
   const $ = id => document.getElementById(id);
   const aviso = (texto, error = false) => {
     $('guardados-aviso').textContent = texto;
     $('guardados-aviso').classList.toggle('error', error);
   };
-  const seguir = () => !haySinGuardar() || confirm('El personaje en pantalla tiene cambios sin guardar y se van a perder. ¿Seguimos?');
+  const seguir = () => !sinGuardar() || confirm('El personaje en pantalla tiene cambios sin guardar y se van a perder. ¿Seguimos?');
 
   const dibujar = () => {
     const lista = listaGuardados();
@@ -117,7 +120,7 @@ export function iniciarGuardados(DATOS) {
       const info = document.createElement('span');
       const nombre = document.createElement('b');
       nombre.textContent = p.datos.nombre || 'Sin nombre';
-      info.append(nombre, ` · ${p.datos.pueblo || 'sin pueblo'} · ${new Date(p.fecha).toLocaleDateString('es-UY')}${p.id === estado.id ? ' · en pantalla' : ''}`);
+      info.append(nombre, ` · ${p.datos.pueblo || 'sin pueblo'} · nivel ${p.datos.nivel || 1} · ${new Date(p.fecha).toLocaleDateString('es-UY')}${p.id === estado.id ? ' · en pantalla' : ''}`);
       li.append(info,
         boton('Abrir', () => { if (seguir()) abrirPersonaje(p.datos); }),
         boton('Borrar', () => {
@@ -136,7 +139,7 @@ export function iniciarGuardados(DATOS) {
     return b;
   };
 
-  $('btn-guardar').addEventListener('click', () => {
+  $('btn-guardar')?.addEventListener('click', () => {
     if (!estado.pueblo) { aviso('Primero elegí un pueblo.', true); return; }
     const bien = guardarEnLista();
     aviso(bien ? `${estado.nombre || 'Personaje'} guardado.` : 'El navegador no permitió guardar.', !bien);

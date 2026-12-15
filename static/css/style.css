@@ -456,6 +456,24 @@ select option { background: var(--surface2); }
 #lista-guardados li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 #lista-guardados li span { flex: 1 1 200px; }
 
+/* ── SUBIDA DE NIVEL ── */
+.px-barra {
+  position: sticky; top: 0; z-index: 20; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+  background: #1a1610; border: 1px solid var(--gold-dim); border-radius: 6px; padding: 10px 16px; margin-bottom: 16px;
+}
+.px-barra b { font-family: 'Cinzel', serif; color: var(--gold-glow); font-size: 1.2rem; }
+.compra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.compra .nombre { flex: 1 1 190px; }
+.compra .valor { min-width: 62px; text-align: center; font-family: 'Cinzel', serif; color: var(--gold); }
+.compra .costo { min-width: 150px; font-size: .85rem; color: var(--muted); }
+.compra button { width: 28px; height: 28px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--text); cursor: pointer; }
+.compra button:disabled { opacity: .3; cursor: default; }
+.compra.cambiada .nombre { color: var(--gold-glow); }
+.compra select { max-width: 220px; }
+.elegir-lista { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.dios-btn:disabled { opacity: .45; cursor: default; }
+.dios-btn.selected:disabled { opacity: 1; }
+
 /* ── SUBTÍTULOS DENTRO DE UNA TARJETA ── */
 .sub-titulo { font-family: 'Cinzel', serif; font-size: .8rem; letter-spacing: .05em; color: var(--muted); margin: 4px 0 8px; }
 

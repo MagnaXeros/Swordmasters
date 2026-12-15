@@ -4,11 +4,20 @@ PROXIMA = {
     "titulo": "Próxima versión",
     "cambios": [
         "Personajes veteranos.",
-        "Subida de nivel.",
+        "Niveles 6 en adelante, con las Habilidades Especiales de cada pueblo.",
     ],
 }
 
 VERSIONES = [
+    {
+        "version": "2.4", "fecha": "15/12/2026",
+        "titulo": "Subida de nivel (2 a 5)",
+        "cambios": [
+            "Con el nivel 1 completo se puede subir de nivel, de a uno o directo al que pida el director (para one-shots), con los Puntos de Experiencia y los topes del manual.",
+            "La hoja muestra el nivel, y el anexo, en qué se gastó la experiencia. La última subida se puede deshacer.",
+            "Las armas con la Especialización Talentoso ahora cuestan lo que dice el manual (Tabla 2).",
+        ],
+    },
     {
         "version": "2.3", "fecha": "15/12/2026",
         "titulo": "Guardar y volver a abrir personajes",

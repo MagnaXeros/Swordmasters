@@ -1,0 +1,13 @@
+    <!-- PERSONAJES GUARDADOS (guardados.js) -->
+    <div class="guardados">
+      <button class="btn btn-outline btn-sm" id="btn-nuevo">Nuevo</button>
+      {% if con_guardar %}<button class="btn btn-outline btn-sm" id="btn-guardar">Guardar</button>{% endif %}
+      <button class="btn btn-outline btn-sm" id="btn-mis-personajes" aria-expanded="false" aria-controls="guardados-panel">Mis personajes</button>
+      <button class="btn btn-outline btn-sm" id="btn-abrir-archivo">Abrir PDF o JSON</button>
+      <input type="file" id="inp-archivo" accept=".pdf,.json,application/pdf,application/json" hidden>
+      <span id="guardados-aviso" role="status"></span>
+      <div id="guardados-panel" hidden>
+        <ul id="lista-guardados"></ul>
+        <p class="dios-ayuda">Se guardan solo en este navegador. Para pasarlos a otro dispositivo, usá el PDF de la hoja.</p>
+      </div>
+    </div>

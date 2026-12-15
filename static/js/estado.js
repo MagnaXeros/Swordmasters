@@ -32,6 +32,13 @@ export const estado = {
   dineroRoll: null,       // 4d6
   equipamiento: null,     // índice de la opción elegida
   figura: 'a',            // silueta de la hoja: 'a' o 'b'
+  // Desde acá, lo que cambia al subir de nivel (subir.js)
+  nivel: 1,
+  px: 0,                  // Puntos de Experiencia guardados
+  pxAprendiz: 0,          // los de Buen Aprendiz sin usar (solo habilidades y Especializaciones)
+  pvComprados: 0,         // Puntos de Vida comprados con experiencia
+  culturaGuardada: 0,     // Puntos de Cultura ganados al subir Sabiduría y sin usar
+  subidas: [],            // [{ desde, hasta, fecha, px, guardado, cambios: [texto], antes: {…} }]
 };
 
 /** Guarda el personaje en sessionStorage, para pasar del creador a la hoja */
@@ -122,6 +129,33 @@ export function nivelHab(nombre) {
   return nivelBase(nombre) + (estado.habilidades?.[nombre] || 0);
 }
 
+const ARMAS_TODAS = [...ARMAS_CON_MITAD, 'Armas Arrojadizas', 'Escudos', 'Combate sin Armas'];
+
+/** Puntos de Habilidades para llevar una habilidad de un nivel a otro (las armas con Talentoso usan la Tabla 2) */
+export function costoTramo(nombre, desde, hasta) {
+  const tabla = ARMAS_TODAS.includes(nombre) && estado.especializaciones?.[nombre] === 'Talentoso'
+    ? { ...TABLA_HAB, ...TABLA_CARAC_DEST } : TABLA_HAB;
+  return Math.max(0, (tabla[hasta] ?? 0) - (tabla[desde] ?? 0));
+}
+
+/**
+ * Los hechizos arcanos piden un mínimo en otra habilidad. Lo que falte se suma a la Dificultad;
+ * con 0 en la habilidad, o si faltan 3 o más, no se puede lanzar.
+ */
+export function requisitoArcano(h) {
+  if (!h.habilidad) return { extra: 0, imposible: false, texto: '' };
+  const faltan = h.habilidad.map(([n, min]) => nivelHab(n) ? Math.max(0, min - nivelHab(n)) : Infinity);
+  const extra  = h.habilidad_modo === 'y' ? Math.max(...faltan) : Math.min(...faltan);
+  return { extra: extra === Infinity ? 0 : extra, imposible: extra >= 3,
+           texto: h.habilidad.map(([n, min]) => `${n} ${min}`).join(h.habilidad_modo === 'y' ? ' y ' : ' o ') };
+}
+
+/** Dificultad de un hechizo del manual para este personaje */
+export function dificultadDe(h) {
+  const { extra } = requisitoArcano(h);
+  return !extra ? h.dificultad : h.dificultad === '*' ? `* +${extra}` : String((parseInt(h.dificultad) || 0) + extra);
+}
+
 /**
  * Costo en Puntos de Habilidades de los niveles extra.
  * Orden: nivel gratis → cultura → habilidades (se cobran acá).
@@ -129,7 +163,7 @@ export function nivelHab(nombre) {
 export function costeHab(nombre, totalExtra) {
   const base  = nivelBase(nombre);
   const desde = base + (estado.cultura[nombre] || 0);
-  return Math.max(0, (TABLA_HAB[base + totalExtra] ?? 0) - (TABLA_HAB[desde] ?? 0));
+  return costoTramo(nombre, desde, base + totalExtra);
 }
 
 /** Idiomas a elegir: uno por cada habilidad Idioma, y otro en nivel 4 con la Especialización Facilidad */
@@ -269,6 +303,7 @@ export function calcularDerivados(pueblo, mods = {}) {
   const intel   = s['Inteligencia'] || 0;
   const sabid   = s['Sabiduría']    || 0;
   const fe      = estado.fe         || 3;
+  const medioNivel = Math.floor((estado.nivel || 1) / 2);   // cada 2 niveles: +1 RE, EM y Rezo
 
   const MOD_FUERZA = { 2:-4, 3:-2, 4:0, 5:0, 6:2, 7:4, 8:6, 9:9, 10:14, 11:18 };
   const pvBase  = 35 + (MOD_FUERZA[fuerza] ?? 0);
@@ -276,18 +311,18 @@ export function calcularDerivados(pueblo, mods = {}) {
   const pvExtra = pueblo?.dado_pv_extra ? (estado.pvExtra || 0) : 0;
   // La Fuerza limita los PV; solo Gigante puede superar ese máximo
   const MAX_PV  = { 2:40, 3:50, 4:50, 5:60, 6:64, 7:68, 8:72, 9:78, 10:86, 11:94 };
-  const pv      = Math.min(pvBase + pvRoll + pvExtra, MAX_PV[fuerza] ?? Infinity) + (mods.pv_bonus || 0);
+  const pv      = Math.min(pvBase + pvRoll + pvExtra + (estado.pvComprados || 0), MAX_PV[fuerza] ?? Infinity) + (mods.pv_bonus || 0);
 
   const reaccion  = agilidad + intel + (mods.reaccion_bonus || 0);
   const psangre   = pv;
-  const re        = 1;   // Reserva de Energía inicial
+  const re        = 1 + medioNivel;   // Reserva de Experiencia
   const bonusEMFe = fe === 1 ? 8 : fe === 2 ? 4 : 0;
-  const esencia   = intel + sabid + bonusEMFe + (mods.esencia_bonus || 0)
+  const esencia   = intel + sabid + bonusEMFe + medioNivel + (mods.esencia_bonus || 0)
                   + Math.floor((s[EM_CLASE[estado.claseMago]] || 0) / 2);
   const defMagia  = { 3: 1, 4: 2, 5: 3 }[fe] || 0;   // Defensa Pasiva contra magia
   // Puntos de Rezo: 4 con Fe 4, 6 con Fe 5 (si tiene la habilidad). Bendecir suma 2, solo para bendiciones
   const puedeRezar = nivelHab('Rezo') > 0 && fe >= 4;
-  const ptosRezo   = puedeRezar ? (fe === 5 ? 6 : 4) + (pueblo?.rezo_bonus || 0)
+  const ptosRezo   = puedeRezar ? (fe === 5 ? 6 : 4) + medioNivel + (pueblo?.rezo_bonus || 0)
     + (estado.especializaciones?.['Rezo'] === 'Bendecir' ? 2 : 0) : 0;
   const dinero     = estado.dineroRoll === null || estado.dineroRoll === undefined ? null
     : (10 + estado.dineroRoll) * (mods.dinero_mult || 1);

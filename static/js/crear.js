@@ -5,7 +5,8 @@ import { estado, guardar, exportarJSON, calcularBase, calcularDerivados,
          costeHab, puntosHabGastados, calcularPuntosCultura,
          puntosCulturaGastados, TABLA_HAB, basePueblo, nivelBase, nivelHab,
          minCarac, chequeoTexto, MAGIAS, ARMA_PUEBLO, ARMA_ESCUDO4,
-         slotsIdioma, IDIOMAS_HAB, calcularModsVentajas, cargar } from './estado.js';
+         slotsIdioma, IDIOMAS_HAB, calcularModsVentajas, cargar,
+         costoTramo, requisitoArcano, dificultadDe } from './estado.js';
 import { iniciarGuardados, guardarEnLista } from './guardados.js';
 
 let DATOS = null;
@@ -27,13 +28,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     construirHabilidadesGenerales();
     construirVentajasDefectos();
     iniciarMMR();
-    if (cargar()) restaurarPersonaje();   // al volver desde la hoja
+    const habia = cargar();
+    if (estado.nivel > 1) { window.location.replace('/subir'); return; }   // el nivel 1 ya no se toca
+    if (habia) restaurarPersonaje();   // al volver desde la hoja
     conectarEventos();
     iniciarGuardados(DATOS);
     irAPaso(0);
   } catch (e) {
     alert('Error al cargar los datos: ' + e.message);
   }
+});
+
+// Al volver con "atrás" el navegador puede mostrar la página como estaba antes de subir de nivel
+window.addEventListener('pageshow', e => {
+  if (e.persisted && JSON.parse(sessionStorage.getItem('sm_personaje') || '{}').nivel > 1) window.location.reload();
 });
 
 // ── PUEBLO SELECT ─────────────────────────────────────────────────────────────
@@ -745,7 +753,7 @@ function actualizarCostoHab(nombre) {
   const base      = nivelBase(nombre);
   const desde     = base + cultExtra;
   const hasta     = desde + habExtra;
-  const costo     = Math.max(0, (TABLA_HAB[hasta] ?? 0) - (TABLA_HAB[desde] ?? 0));
+  const costo     = costoTramo(nombre, desde, hasta);
   const el        = document.getElementById('costo_' + safeid(nombre));
   if (el) el.textContent = costo > 0 ? costo + ' pts' : '—';
 }
@@ -770,6 +778,8 @@ function renderEspecializaciones() {
       ${especs.map(e => `<option value="${e}" ${val === e ? 'selected' : ''}>${e}</option>`).join('')}</select>`;
     celda.querySelector('select').addEventListener('change', e => {
       estado.especializaciones[nombre] = e.target.value;
+      actualizarCostoHab(nombre);   // Talentoso abarata el arma
+      actualizarPtosHab();
       if (IDIOMAS_HAB.includes(nombre)) renderIdiomaSelects();
       actualizarPendientes();
     });
@@ -1377,11 +1387,8 @@ function puntosHabCombateGastados() {
   return HAB_COMBATE.reduce((acc, h) => {
     const totalExtra = estado.habilidades[h] || 0;
     const cultExtra  = estado.cultura[h]     || 0;
-    const habExtra   = Math.max(0, totalExtra - cultExtra);
     const base       = nivelBase(h);
-    const desde      = base + cultExtra;
-    const hasta      = base + totalExtra;
-    return acc + Math.max(0, (TABLA_HAB[hasta]??0) - (TABLA_HAB[desde]??0));
+    return acc + costoTramo(h, base + cultExtra, base + totalExtra);
   }, 0);
 }
 
@@ -1542,6 +1549,7 @@ function conectarEventos() {
   });
 
   document.getElementById('btn-finalizar')?.addEventListener('click', finalizarPersonaje);
+  document.getElementById('btn-subir').addEventListener('click', irASubir);
   document.getElementById('btn-exportar')?.addEventListener('click', exportarJSON);
 
   document.getElementById('cont-caracts')?.addEventListener('click', e => {
@@ -1579,6 +1587,21 @@ function finalizarPersonaje() {
   window.location.href = '/hoja';
 }
 
+/** Pasa a la pantalla de subida de nivel. El nivel 1 queda fijo, así que antes tiene que estar completo */
+function irASubir() {
+  actualizarMMRTabs();
+  const items  = actualizarPendientes();
+  const texto  = i => '• ' + new DOMParser().parseFromString(i.texto, 'text/html').body.textContent;
+  const faltan = items.filter(i => i.tipo === 'error' || i.bloquea).map(texto);
+  if (!estado.nombre) faltan.unshift('• Falta el nombre');
+  if (faltan.length) { alert('Antes de subir de nivel hay que completar el nivel 1:\n' + faltan.join('\n')); return; }
+  if (items.length && !confirm('Te queda esto en el nivel 1, y después de subir no se puede cambiar (salvo deshaciendo la subida):\n'
+    + items.map(texto).join('\n') + '\n\n¿Seguimos igual?')) return;
+  guardarEnLista();
+  guardar();
+  window.location.href = '/subir';
+}
+
 // ── PANEL DE PENDIENTES ───────────────────────────────────────────────────────
 function actualizarPendientes() {
   const lista   = document.getElementById('pendientes-lista');
@@ -1597,11 +1620,11 @@ function actualizarPendientes() {
   if (puebloActual) {
     // ── 2. Habilidades de pueblo ──
     const n = estado.habilidadesPueblo.length;
-    if (n < 3) items.push({ tipo:'warn', icon:'⭐', texto: `Habilidades de pueblo: <b>${n}/3</b> elegidas`, paso: 2 });
+    if (n < 3) items.push({ tipo:'warn', icon:'⭐', texto: `Habilidades de pueblo: <b>${n}/3</b> elegidas`, paso: 2, bloquea: true });
 
     // Arma no elegida
     if (eligeArma() && !estado.armaElegida) {
-      items.push({ tipo:'warn', icon:'⚔', texto:'No elegiste el <b>tipo de arma</b> del pueblo', paso: 2 });
+      items.push({ tipo:'warn', icon:'⚔', texto:'No elegiste el <b>tipo de arma</b> del pueblo', paso: 2, bloquea: true });
     }
 
     // ── 3. Características ──
@@ -1649,7 +1672,7 @@ function actualizarPendientes() {
     }
 
     // ── Puntos de Vida, Especializaciones y Fe ──
-    if (estado.pvRoll === null) items.push({ tipo:'warn', icon:'🎲', texto:'No tiraste los <b>Puntos de Vida</b>', paso: 1 });
+    if (estado.pvRoll === null) items.push({ tipo:'warn', icon:'🎲', texto:'No tiraste los <b>Puntos de Vida</b>', paso: 1, bloquea: true });
     if (estado.dineroRoll === null)   items.push({ tipo:'warn', icon:'💰', texto:'No tiraste el <b>dinero inicial</b>', paso: 1 });
     if (estado.equipamiento === null) items.push({ tipo:'warn', icon:'🎒', texto:'No elegiste el <b>equipamiento inicial</b>', paso: 1 });
     if (estado.ventajas.includes('carac_legendaria')) {
@@ -1710,6 +1733,7 @@ function actualizarPendientes() {
   lista.querySelectorAll('.pendiente-ir').forEach(btn => {
     btn.addEventListener('click', () => irAPaso(parseInt(btn.dataset.paso)));
   });
+  return items;
 }
 function safeid(str) { return str.replace(/[^a-zA-Z0-9]/g, '_'); }
 
@@ -1858,22 +1882,7 @@ function hechizosDeClase() {
 }
 
 function fichaHechizo(h) {
-  const { extra } = requisitoArcano(h);
-  return { nombre: h.nombre, nivel: h.nivel, em: h.em, disimulo: h.disimulo, tipo: mmr.tipoMagia,
-           dificultad: !extra ? h.dificultad : h.dificultad === '*' ? `* +${extra}`
-             : String((parseInt(h.dificultad) || 0) + extra) };
-}
-
-/**
- * Los hechizos arcanos piden un mínimo en otra habilidad. Lo que falte se suma a la Dificultad;
- * con 0 en la habilidad, o si faltan 3 o más, no se puede lanzar.
- */
-function requisitoArcano(h) {
-  if (!h.habilidad) return { extra: 0, imposible: false, texto: '' };
-  const faltan = h.habilidad.map(([n, min]) => nivelHab(n) ? Math.max(0, min - nivelHab(n)) : Infinity);
-  const extra  = h.habilidad_modo === 'y' ? Math.max(...faltan) : Math.min(...faltan);
-  return { extra: extra === Infinity ? 0 : extra, imposible: extra >= 3,
-           texto: h.habilidad.map(([n, min]) => `${n} ${min}`).join(h.habilidad_modo === 'y' ? ' y ' : ' o ') };
+  return { nombre: h.nombre, nivel: h.nivel, em: h.em, disimulo: h.disimulo, tipo: mmr.tipoMagia, dificultad: dificultadDe(h) };
 }
 
 function renderMagia() {

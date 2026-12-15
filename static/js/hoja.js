@@ -42,7 +42,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function paginaUno() {
     campo(p1, 390, 245, 345, estado.nombre, { s: 40, id: 'p-nombre' });
     campo(p1, 890, 245, 340, estado.pueblo, { s: 40, id: 'p-pueblo' });
-    campo(p1, 1354, 245, 85, 1, { s: 40, centro: true });
+    campo(p1, 1354, 245, 85, estado.nivel, { s: 40, centro: true, id: 'p-nivel' });
 
     ['Fuerza', 'Agilidad', 'Percepción', 'Apariencia', 'Sabiduría', 'Inteligencia', 'Coraje'].forEach((c, i) => {
       const v = estado.caracteristicas[c] || 0;
@@ -150,7 +150,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // ── ANEXO: lo que la hoja oficial no tiene lugar para mostrar ───────────────
   function anexo() {
-    document.getElementById('anexo-nombre').textContent = `${estado.nombre} · ${estado.pueblo} · Nivel 1`;
+    document.getElementById('anexo-nombre').textContent = `${estado.nombre} · ${estado.pueblo} · Nivel ${estado.nivel}`;
     const id = DATOS.idiomasPueblo[estado.pueblo] || { nativos: [], conocidos: [] };
     const aprendidos = slotsIdioma().filter(s => estado.idiomasElegidos?.[s.key])
       .map(s => `${estado.idiomasElegidos[s.key]} (nivel ${s.nivel})`);
@@ -163,6 +163,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       ['Clase de mago', estado.claseMago && (c => `${c.nombre}. ${c.descripcion}`)(buscar(DATOS.clasesMago, estado.claseMago))],
     ].filter(([, v]) => v).map(([nombre, v]) => ({ nombre, texto: [String(v)] })));
 
+    seccion('Experiencia', (estado.subidas || []).map(s => ({
+      nombre: `Nivel ${s.desde} → ${s.hasta}`,
+      nota: `${s.fecha}${s.desde === 1 && s.hasta > 2 ? ` · creado en nivel ${s.hasta}` : ''}`,
+      texto: [`Puntos de Experiencia: ${s.px}. ${s.guardado ? `Guarda ${s.guardado}.` : 'No guarda ninguno.'}`, s.cambios.join('. ') + (s.cambios.length ? '.' : 'Sin compras.')],
+    })), 'p-experiencia');
     seccion('Más habilidades', habilidadesDeLaHoja().slice(FILAS_HAB.length)
       .map(h => ({ nombre: h.texto, nota: `nivel ${nivelHab(h.nombre)} · total ${total(h.nombre)}`, texto: [] })));
     seccion('Ventajas', ventajas().map(v => ({ nombre: v.titulo, texto: [v.descripcion] })));

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Swordmasters — Subida de nivel</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <div class="page-wrap" style="padding-bottom:60px">
+    <header class="site-header">
+      <h1>Swordmasters</h1>
+      <p>Subida de nivel</p>
+    </header>
+
+    {% include '_guardados.html' %}
+
+    <!-- Contenido generado por subir.js -->
+    <div class="card" id="ficha"></div>
+    <div id="compras" hidden>
+      <div class="px-barra" id="px-barra" role="status"></div>
+      <div id="secciones"></div>
+      <div class="nav-row">
+        <button class="btn btn-outline" id="btn-cancelar">Empezar de nuevo</button>
+        <button class="btn btn-primary" id="btn-confirmar">Confirmar</button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="{{ url_for('static', filename='js/subir.js') }}"></script>
+</body>
+</html>

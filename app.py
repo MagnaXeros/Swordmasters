@@ -765,11 +765,23 @@ EQUIPAMIENTO_HOJA = [
      "mochila": ["Bota para agua", "Prenda de buena calidad", "Libro vacío", "Pluma y tinta", "Cuatro velas", "Dados o cartas"]},
 ]
 
+# Capítulo 14: qué da cada nivel. carac = puntos de Características que se pueden comprar
+NIVELES = {
+    2: {"px": 3, "carac": 2, "maestrias": 0},
+    3: {"px": 3, "carac": 0, "maestrias": 1},
+    4: {"px": 3, "carac": 2, "maestrias": 0},
+    5: {"px": 6, "carac": 3, "maestrias": 0},
+}
+
 # ── RUTAS ─────────────────────────────────────────────────────────────────────
 
 @app.route('/')
 def index():
     return render_template('crear.html', version=VERSIONES[0]['version'])
+
+@app.route('/subir')
+def subir():
+    return render_template('subir.html')
 
 @app.route('/versiones')
 def versiones():
@@ -817,6 +829,7 @@ def api_datos():
         'cancionesPorNivel':   CANCIONES_POR_NIVEL,
         'equipamiento':        EQUIPAMIENTO,
         'equipamientoHoja':    EQUIPAMIENTO_HOJA,
+        'niveles':             NIVELES,
     })
 
 if __name__ == '__main__':
