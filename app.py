@@ -2,7 +2,7 @@ import os
 from flask import Flask, render_template, jsonify
 from datos_manual import (
     MAESTRIAS, CANCIONES, CANCIONES_POR_NIVEL, RELIGIONES, RELIGIONES_INFO, DIOSES_INFO, RELIGIONES_PUEBLO, BENDICIONES,
-    HECHIZOS_BLANCA, HECHIZOS_NEGRA, HECHIZOS_ARCANA, CLASES_MAGO,
+    HECHIZOS_BLANCA, HECHIZOS_NEGRA, HECHIZOS_ARCANA, CLASES_MAGO, ESPECIALIZACIONES_INFO,
 )
 from versiones import PROXIMA, VERSIONES
 
@@ -810,6 +810,7 @@ def api_datos():
         'todosIdiomas':        TODOS_IDIOMAS,
         'idiomasPueblo':       IDIOMAS_PUEBLO,
         'especializaciones':   ESPECIALIZACIONES,
+        'especializacionesInfo': ESPECIALIZACIONES_INFO,
         'hechizosBlanca':      HECHIZOS_BLANCA,
         'hechizosNegra':       HECHIZOS_NEGRA,
         'hechizosArcana':      HECHIZOS_ARCANA,

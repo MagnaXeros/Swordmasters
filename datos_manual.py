@@ -4816,3 +4816,154 @@ DIOSES_INFO = {
     "Multure":   {"rasgo": "las pesadillas y el miedo", "texto": "Dios de los sueños y las pesadillas, la noche, el infortunio y el miedo. Se lo representa montado en un enorme dragón negro, o como el propio dragón. Sus pocos fieles suelen ser perseguidos como brujos."},
     "Valathea":  {"rasgo": "la protección y el comercio", "texto": "Diosa de la protección, la suerte, el comercio y la abundancia. Se la representa como una mujer muy bella, de pelo plateado y mirada hipnotizante."},
 }
+
+
+# ── DESCRIPCIONES DE LAS ESPECIALIZACIONES (manual de agosto de 2023) ─────────
+# Para el anexo de la hoja. Las de armas sirven para cualquier tipo de arma; las demás van por habilidad.
+_ESPEC_ARMAS = {
+    'Agresivo': 'Al comienzo de su turno puede obtener +1 a todo Ataque y -1 a toda Defensa hasta el inicio de su próximo turno. Bajo este efecto puede repetir tiradas de Ataque con 1 punto de RE, una única vez por enemigo.',
+    'Arma en especial': 'Se especializa en un arma en particular (espada bastarda, arco largo, daga, kukri, etc.) y hace +1 de daño con ella. Si elige un Arma Exótica, puede usar sus Habilidades Especiales, además del modificador de daño. Esta Especialización solo funciona con esa arma.',
+    'Berseker': 'Se activa cuando el personaje tiene la mitad o menos de sus Puntos de Vida: +3 a tiradas de Ataque cuerpo a cuerpo y +1 al daño cuerpo a cuerpo. En este estado, los 20 en los chequeos de Coraje no restan éxitos, y puede repetir tiradas en la Tabla de Heridas con 1 RE (con Hard to Kill, puede anularlas con 1 RE antes de ver el resultado).\n'
+                'Si llega a 0 Puntos de Vida por una herida en combate, puede gastar 1 RE para seguir combatiendo un turno más: todo el daño que reciba se resta de sus Puntos de Sangrado (si llegan a 0, muere). Al terminar su siguiente turno cae inconsciente y sigue perdiendo Puntos de Sangrado de forma habitual. Si recupera Puntos de Vida y supera la mitad del total, la Especialización se desactiva.',
+    'Dedicado': 'Obtiene una maestría adicional de 3 Puntos de Maestrías para su tipo de arma, sin superar el máximo de maestrías permitidas.\n'
+                'Al inicio de cada día puede entrenar media hora y hacer un chequeo de la habilidad del arma (3d20): con 3 o más éxitos obtiene +1 RE, solo para Ataque, Defensa o activar maestrías con esa arma. Si no lo usa, se pierde al final del día.',
+    'Defensivo': 'Al comienzo de su turno puede obtener +1 a toda Defensa y -1 a todo Ataque hasta el inicio de su próximo turno. Bajo este efecto puede repetir tiradas de Defensa con 1 punto de RE, una única vez por enemigo.',
+    'Instinto': '+1 a Reacción. Una vez por día puede obtener 15 en el d20 de Reacción sin tirarlo; si quiere más de 15 debe tirar, y se queda con lo que salga.',
+    'Paciente': 'Por cada turno completo (las dos acciones) que pase sin atacar, estudiando a un oponente, obtiene +3 al Ataque y +2 al daño en su próximo ataque a ese objetivo, hasta un máximo de 2 turnos (+6 y +4). Si es herido durante la espera pierde lo acumulado, salvo que gaste 1 RE.',
+    'Talentoso': 'El nivel del arma se compra con la Tabla 2 de Creación de Personaje, al crear el personaje y al subirlo con Puntos de Experiencia.\n'
+                 'Con 1 RE puede usar, durante una escena, otra arma al mismo nivel que esta (sin maestrías con la nueva arma).',
+    'Veterano': 'Al comienzo de cada día elige un arma: ese día repite una tirada de daño con ella sin gastar RE y se queda con el mejor resultado. Además, hasta 3 veces por día puede gastar 1 RE para repetir cualquier tirada de daño con armas, quedándose con el segundo resultado.',
+}
+
+ESPECIALIZACIONES_INFO = {
+    **{arma: _ESPEC_ARMAS for arma in ['Arcos y Ballestas', 'Armas Arrojadizas', 'Armas de Asta',
+        'Armas de Filo de una Mano', 'Armas Pesadas de una Mano', 'Armas Pesadas de dos Manos',
+        'Combate sin Armas', 'Escudos']},
+    'Atletismo': {
+        'Acrobacias': '+2 en tiradas para vueltas, acrobacias, equilibrio, saltos, etc.',
+        'Combate': '+2 en tiradas para la maniobra Acortar Distancia. Una vez por escena puede hacerla sin tirar Atletismo.',
+        'Correr': '+2 en tiradas para correr, en carreras cortas o de resistencia. Usando todo el turno para correr, se mueve 3 traslados (18 metros) sin tirar Atletismo.',
+        'Malabarismo': 'El manual la nombra en la tabla de habilidades, pero no la describe. A criterio del director de juego.',
+        'Nadar': '+2 en tiradas para nadar.',
+        'Trepar': '+2 en tiradas para trepar.',
+    },
+    'Cetrería': {
+        'Animal en especial': 'Elige un ave (Cernícalo Común, Azor, Halcón Peregrino, Búho, Cuervo o Águila): +1 a tiradas de Cetrería con ella, los 20 no restan éxitos y puede usar su Vínculo con Cetrero/a. No necesita tirar Cetrería para darle una Orden Simple, aunque gasta la acción.',
+    },
+    'Conocimiento sobre Animales': {
+        'Conocimiento': '+2 en tiradas con Sabiduría sobre conocimiento de animales.',
+        'Empatía Animal': '+2 al intentar acercarse o hacer contacto con un animal desconocido. Amaestrar un animal le resulta más fácil y rápido.',
+        'Manejo Animal - Agresividad': 'No tira Conocimiento sobre Animales para dar una Orden Simple en combate (gasta la acción), y una Orden Compleja de ataque necesita 2 éxitos en lugar de 3. +1 a Intimidar con el animal cerca. Con 1 RE: +1 a Ataques cuerpo a cuerpo durante una escena, con el animal cerca ayudándolo (el animal no ataca por separado).',
+        'Manejo Animal - Guardián': 'El animal ataca sin orden al primer enemigo que lo ataque a él o al personaje, y sigue con ese objetivo hasta nueva orden. No tira para dar una Orden Simple en combate (gasta la acción). +1 a Chequeos de Coraje con el animal cerca. Con 1 RE: +1 a Defensa cuerpo a cuerpo y -1 al Ataque con proyectiles contra él durante una escena (el animal no ataca por separado).',
+        'Manejo Animal - Inteligencia': 'Dar una Orden Simple no requiere tirada, y una Orden Compleja necesita 2 éxitos en lugar de 3. +1 a Conocimiento sobre Animales para dar órdenes a su animal y +1 a Reacción con el animal cerca. Puede usar sus puntos de RE en tiradas del animal.',
+    },
+    'Conocimiento Religioso': {
+        'Creyente': '+2 a tiradas sobre la religión del personaje.',
+        'Estudioso': '+2 a tiradas sobre religiones ajenas.',
+        'Historia': '+2 a tiradas para recordar datos sobre cacería de brujas, órdenes religiosas, cruzadas y personajes famosos de la religión.',
+    },
+    'Elocuencia': {
+        'Cautivador': '+2 a tiradas de Convencer, y puede hacerlo con Apariencia.',
+        'Manipulación': '+2 a tiradas de Mentir, y puede hacerlo con Inteligencia.',
+        'Psicología': 'Tiene la habilidad Psicología al mismo nivel que Elocuencia, y +1 a tiradas para detectar mentiras.',
+        'Seducción': '+2 a tiradas de Seducir.',
+    },
+    'Grito de Guerra': {
+        'Intimidante': 'En lugar del efecto normal, puede usar Grito de Guerra para intimidar: los enemigos a 12 metros o menos hacen un chequeo de Coraje enfrentado. Si gana o empata, tienen -3 a ataques cuerpo a cuerpo contra él y sus aliados por tantas rondas como éxitos. No puede repetirse mientras dure alguno de los dos efectos.',
+        'Valor Interno': 'Si la tirada de Grito de Guerra da 1 éxito, igual obtiene el efecto de la habilidad, por 1 ronda.',
+        'Voz de Valor': 'Al obtener el efecto normal de Grito de Guerra, un objetivo a elección puede repetir un Chequeo de Coraje fallado en esa escena.',
+    },
+    'Herrería': {
+        'Armaduras': '+2 a tiradas para trabajar en armaduras y escudos.',
+        'Armas': '+2 a tiradas para trabajar en espadas, hachas, lanzas, etc.',
+        'Calidad': 'Puede reparar armaduras que para muchos herreros serían imposibles. Toda armadura hecha por completo con esta especialización tiene -4 a las tiradas de daño a la armadura.',
+        'Velocidad': 'Trabaja más rápido que un herrero promedio, según las condiciones y el material.',
+    },
+    'Comercio': {
+        'Grandes Negocios': '+2 en tiradas para manejar grandes números, sin importar el producto. +1 para estimar el precio de cualquier objeto.',
+        'Producto en especial': '+2 en tiradas para negociar con el producto elegido (armas, alimentos, telas, etc.) y +2 para estimar el precio de esos objetos.',
+        'Regateo': '+2 en tiradas para obtener el mejor precio posible. +1 para estimar el precio de cualquier objeto.',
+    },
+    'Conocimiento Marcial': {
+        'Conocimiento': '+2 a tiradas con Sabiduría sobre tácticas, batallas famosas o estilos de combate de distintos ejércitos.',
+        'Estilo de Combate': 'Elige un tipo de arma (Asta, Combate sin Armas, Escudos, Filo de una Mano, Pesadas de una o de dos Manos). Cuerpo a cuerpo contra un enemigo que la use, obtiene +3 en una tirada de Ataque y +3 en una de Defensa, una vez cada una por enemigo y por escena, decidido antes de ver la tirada.',
+        'Rapidez Mental': '+2 a tiradas con Inteligencia para valorar rápido una situación. Una vez por día puede usar Conocimiento Marcial sin gastar acción de combate (en su turno).',
+    },
+    'Idioma': {
+        'Facilidad': 'Tiene otro idioma en nivel 4, además del elegido con la habilidad.',
+        'Segunda Lengua': 'Al hablar un idioma que no es de su pueblo, no se le nota el acento extranjero.',
+    },
+    'Juego': {
+        'Desconfiado': '-2 a las tiradas de los oponentes que le hacen trampa.',
+        'Ingenio': '+1 a tiradas en juegos de estrategia o acertijos.',
+        'Trampa': '+1 adicional al hacer trampa. Solo lo descubren si saca éxitos negativos.',
+    },
+    'Historias y Leyendas': {
+        'Batallas': '+2 a tiradas para recordar datos de batallas antiguas, de cualquier reino.',
+        'Detalles': '+2 para recordar detalles mínimos que la mayoría olvidaría: una fecha, un nombre, un lugar.',
+        'Narrar': '+2 a tiradas para contar una historia o leyenda.',
+        'Reino': '+2 a tiradas para recordar datos históricos del reino elegido.',
+        'Religión': '+2 a tiradas para recordar datos sobre cacería de brujas y hechiceros, órdenes religiosas, etc.',
+        'Tema': '+2 a tiradas sobre un tema a elección (un reino, dragones, magos, etc.).',
+    },
+    'Leer y Escribir': {
+        'Búsqueda profunda': '+2 en tiradas para buscar información, tomándose todo el tiempo necesario.',
+        'Estilo': '+2 en un estilo en particular (prosa, verso, etc.).',
+        'Lector Rápido': '+2 en tiradas para buscar información rápido, pasando por alto algunos detalles.',
+        'Memorizar': '+2 en tiradas para memorizar, subir una habilidad de conocimiento leyendo, aprender un hechizo, etc.',
+    },
+    'Manualidades': {
+        'Manualidad en especial': 'Elige una manualidad (Dibujo, Carpintería, Orfebrería, Tejer, etc.): +1 a las tiradas con ella y -1 con las demás.',
+    },
+    'Medicina': {
+        'Estudioso': '+2 a tiradas sobre conocimiento teórico de enfermedades, tratamientos, heridas, diagnósticos, etc.',
+        'Medicina': '+2 a tiradas con Sabiduría para recuperar Puntos de Vida fuera del combate.',
+        'Primeros Auxilios': '+2 a tiradas con Inteligencia para recuperar Puntos de Sangrado durante el combate.',
+        'Toque Curador': 'Con Medicina (Sabiduría) y al menos 2 éxitos, el objetivo recupera 1d6+2 Puntos de Vida en el momento. En combate gasta una acción, el objetivo debe estar al lado y no recupera luego lo habitual de Medicina; fuera de combate sí lo recupera tras el descanso. Una vez por día por persona.',
+    },
+    'Montar': {
+        'Acrobacias': '+2 en tiradas para saltos, pararse sobre la montura, etc.',
+        'Combate': '+2 en tiradas en el campo de batalla.',
+        'Conducir': '+2 en tiradas para guiar carros tirados por caballos o animales parecidos.',
+        'Velocidad': '+2 en tiradas para alcanzar la mayor velocidad posible.',
+        'Vínculo Animal': 'Obtiene habilidades nuevas según su caballo (capítulo Animales, Criaturas Fantásticas y Dragones), si lo amaestró él o pasó bastante tiempo con él. El director puede permitirle empezar con un caballo común o pagarlo más barato.',
+    },
+    'Música': {
+        'Bardo de Guerra': '+1 a tiradas de Música en combate por cada aliado que combata junto a él (máximo +3). En combate puede hacer Música con Coraje en vez de Apariencia. Con Canto Épico da el punto de RE a tantos objetivos (él incluido) como éxitos obtuvo (mínimo 2).',
+        'Inspirador/a': '+2 a tiradas de Música ante una audiencia de al menos 10 personas. Inspiración de la Música: una vez por día, él o un aliado que lo escuche puede sumar +3 a una tirada de Habilidad o chequeo de Característica en esa escena, aun después de ver el resultado (no a Ataque ni Defensa). No requiere tirada; en combate gasta una acción, que puede ser la misma en que toca una canción.',
+        'Talentoso/a': '+1 a tiradas de Música en canciones de Voz e Instrumento a la vez. Al inicio del día puede practicar una hora para sumar una canción que no tenga, por encima de su máximo; al día siguiente la pierde, aunque puede repetir el proceso.',
+    },
+    'Navegar': {
+        'Adversidad': '+2 a tiradas con el mar y el clima en contra.',
+        'Cartografía': '+2 a tiradas para leer y valorar mapas, trazar rutas o hacer mapas nuevos.',
+        'Combate Naval': '+2 a tiradas para maniobrar en un combate naval.',
+        'Instinto': '+2 a tiradas para esquivar obstáculos y peligros casi invisibles. Detecta de antemano la mayoría de las tormentas sin tirar.',
+        'Marino': '+2 en tareas prácticas: remar, aparejos, equilibrio, nudos, etc.',
+    },
+    'Refugios Seguros (calles)': {
+        'Contacto': 'Tiene contactos en los bajos fondos de las principales ciudades de su reino.',
+        'Instinto': 'No tiene penalización en ciudades que no conoce.',
+        'Local': '+1 en las principales ciudades de su reino y +3 en la ciudad o pueblo donde se crio.',
+    },
+    'Rezo': {
+        'Artesano/a Bendito/a': 'Puede bendecir armas y armaduras y crear objetos y pociones únicos, con Hierbas y Pociones, Herrería o Manualidades (elige una como principal y tiene +1 con ella al crear objetos benditos). Para crear uno supera la tirada de esa habilidad y luego una de Rezo de 2 éxitos; tiempo, costo en Puntos de Rezo y éxitos dependen de cada objeto (lista en el manual, capítulo Dioses y Religiones). Mantiene bendecidos hasta tantos objetos como su Nivel, sin superar su Inteligencia. No puede bendecir algo ya bendecido, encantado o maldito.',
+        'Bendecir': '+1 a tiradas de Rezo al hacer bendiciones, y los 20 no restan éxitos. +2 Puntos de Rezo, solo para bendiciones. Una vez por día, con 1 RE, puede usar durante una escena una bendición de su dios principal que no tenga, superando su máximo.',
+        'Dedicado': '+2 a tiradas de Rezo para bendiciones de su dios principal. Con 3 o más éxitos en Ayuda Divina, Rezar o una bendición de su dios principal obtiene +1 RE, que se pierde al final de la escena (una vez por escena, hasta tres por día). Si dedica una hora a meditar y rezar, tiene +1 a Ayuda Divina ese día.',
+        'Exorcista': '+1 a cualquier chequeo de Característica para evitar los efectos de un hechizo. Además:\n'
+                     'Detectar Maldición (1 Punto de Rezo, instantáneo): detecta una maldición o encantamiento en una persona u objeto a 3 metros o menos, con un penalizador según la Dificultad para detectarla.\n'
+                     'Exorcizar (3 Puntos de Rezo; segundos o minutos en objetos, 1-2 horas en personas): anula una maldición de una persona u objeto, con un penalizador según la Dificultad para anularla.',
+        'Protección contra la Oscuridad': 'Obtiene Protección contra la Magia o Protección contra la Oscuridad, por encima de su máximo de bendiciones y aunque no sea de su religión. Además, elige una de estas habilidades:\n'
+                     'Dificultar Hechizo (1 Punto de Rezo): como Acción de Interrupción, cuando un mago a 12 metros o menos declara un hechizo, gasta una acción de su próximo turno y tira Rezo con 2 éxitos (3 si el hechizo es de nivel 5; no sirve contra nivel 6): +4 a la Dificultad del hechizo. Una vez por Ronda Completa.\n'
+                     'Ataque Bendito (2 Puntos de Rezo): gasta una acción y tira Rezo; obtiene tantos Dados Benditos como éxitos. En esa escena, tras acertar cuerpo a cuerpo a una Criatura Fantástica o Dragón, suma hasta 2 dados: +1d6 de daño por dado. Una vez por escena.',
+        'Sed de Combate': 'Solo para quienes rezan a Blodgur, Ors o Hugrr. +1 a tiradas de Rezo en combate. Tras ganar un combate cuerpo a cuerpo puede tirar Rezo con su próxima acción: con 2 o más éxitos obtiene +1 RE (hasta 3 acumulados, se pierden al final de la sesión). No cuesta Puntos de Rezo.',
+    },
+    'Supervivencia': {
+        'Bosque y Selva': '+2 a tiradas en bosques, selvas y similares.',
+        'Costa': '+2 a tiradas en ambiente costero.',
+        'Llanura': '+2 a tiradas en llanuras.',
+        'Montaña': '+2 a tiradas en montañas y ambientes nevados o rocosos.',
+        'Rastrear': '+2 a tiradas para encontrar y seguir huellas y rastros, en cualquier terreno.',
+        'Trampas': 'Tiene la habilidad Trampas al mismo nivel que Supervivencia.',
+        'Ubicación': 'No necesita tirar para ubicar los puntos cardinales. +2 para encontrar un lugar ya conocido o no perderse en la naturaleza.',
+    },
+}

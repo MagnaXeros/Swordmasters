@@ -72,7 +72,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       campo(p1, 515, y, 58, tot, { centro: true });
       medio(p1, 698, y - 3, 68, tot, { s: 34, id: 'arma-ataque-' + i });
       medio(p1, 890, y - 3, 68, tot, { s: 34 });
-      const ms = (estado.maestrias?.[arma] || []).map(m => m.nombre);
+      // La Especialización va en el primer renglón, antes de las maestrías
+      const espec = estado.especializaciones?.[arma];
+      const ms = [...(espec ? [`Especialización: ${espec}`] : []), ...(estado.maestrias?.[arma] || []).map(m => m.nombre)];
       // Si no entran una por renglón, se juntan en el último
       filas.forEach((f, k) => {
         const texto = k === filas.length - 1 ? ms.slice(k).join(', ') : ms[k];
@@ -172,6 +174,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       .map(h => ({ nombre: h.texto, nota: `nivel ${nivelHab(h.nombre)} · total ${total(h.nombre)}`, texto: [] })));
     seccion('Ventajas', ventajas().map(v => ({ nombre: v.titulo, texto: [v.descripcion] })));
     seccion('Defectos', defectos().map(v => ({ nombre: v.nombre, texto: [v.descripcion] })));
+
+    // Las de armas valen para cualquier arma; se aclara a cuál se la eligió
+    seccion('Especializaciones', Object.entries(estado.especializaciones || {})
+      .filter(([hab, esp]) => esp && nivelHab(hab) > 0)
+      .map(([hab, esp]) => ({ nombre: esp, nota: hab,
+        texto: (DATOS.especializacionesInfo?.[hab]?.[esp] || 'Ver el manual.').split('\n') })), 'p-especializaciones');
 
     const maestrias = new Map();
     Object.entries(estado.maestrias || {}).forEach(([arma, ms]) => ms.forEach(m =>

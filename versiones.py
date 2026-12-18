@@ -10,6 +10,14 @@ PROXIMA = {
 
 VERSIONES = [
     {
+        "version": "2.4.1", "fecha": "18/12/2026",
+        "titulo": "Especializaciones en la hoja",
+        "cambios": [
+            "La Especialización de cada arma aparece en la hoja, en el primer renglón debajo del arma (antes no se mostraba en ningún lado).",
+            "El anexo tiene una sección Especializaciones con lo que hace cada una, según el manual de agosto de 2023.",
+        ],
+    },
+    {
         "version": "2.4", "fecha": "15/12/2026",
         "titulo": "Subida de nivel (2 a 5)",
         "cambios": [
