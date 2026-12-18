@@ -151,6 +151,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   // ── ANEXO: lo que la hoja oficial no tiene lugar para mostrar ───────────────
+  // (la religión y la clase de mago ya están en la hoja)
   function anexo() {
     document.getElementById('anexo-nombre').textContent = `${estado.nombre} · ${estado.pueblo} · Nivel ${estado.nivel}`;
     const id = DATOS.idiomasPueblo[estado.pueblo] || { nativos: [], conocidos: [] };
@@ -158,11 +159,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       .map(s => `${estado.idiomasElegidos[s.key]} (nivel ${s.nivel})`);
     seccion('Otros datos', [
       ['Idiomas', [...id.nativos.map(i => i + ' (nativo)'), ...id.conocidos.map(i => i + ' (conocido)'), ...aprendidos].join(', ')],
-      ['Religión', estado.religion && (estado.dios && estado.dios !== estado.religion ? `${estado.dios}, ${estado.religion}` : estado.religion)],
       ['Puntos de Sangrado', d.psangre],
       ['Puntos de Rezo', estado.especializaciones.Rezo === 'Bendecir' && d.ptosRezo && `${d.ptosRezo}, de los cuales 2 son solo para bendiciones`],
       ['Defensa Pasiva contra magia', d.defMagia && '+' + d.defMagia],
-      ['Clase de mago', estado.claseMago && (c => `${c.nombre}. ${c.descripcion}`)(buscar(DATOS.clasesMago, estado.claseMago))],
     ].filter(([, v]) => v).map(([nombre, v]) => ({ nombre, texto: [String(v)] })));
 
     seccion('Experiencia', (estado.subidas || []).map(s => ({
@@ -170,6 +169,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       nota: `${s.fecha}${s.desde === 1 && s.hasta > 2 ? ` · creado en nivel ${s.hasta}` : ''}`,
       texto: [`Puntos de Experiencia: ${s.px}. ${s.guardado ? `Guarda ${s.guardado}.` : 'No guarda ninguno.'}`, s.cambios.join('. ') + (s.cambios.length ? '.' : 'Sin compras.')],
     })), 'p-experiencia');
+    // La experiencia queda a la vista en el navegador, pero no sale en el PDF
+    const exp = document.querySelector('#p-experiencia h2');
+    if (exp) { exp.closest('section').classList.add('solo-pantalla'); exp.insertAdjacentHTML('beforeend', ' <small>(no sale en el PDF)</small>'); }
     seccion('Más habilidades', habilidadesDeLaHoja().slice(FILAS_HAB.length)
       .map(h => ({ nombre: h.texto, nota: `nivel ${nivelHab(h.nombre)} · total ${total(h.nombre)}`, texto: [] })));
     seccion('Ventajas', ventajas().map(v => ({ nombre: v.titulo, texto: [v.descripcion] })));

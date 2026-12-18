@@ -54,7 +54,7 @@ body.sin-anexo .anexo { display: none; }
 @page anexo { size: A4 portrait; margin: 14mm 13mm; }
 @media print {
   body { background: #fff; }
-  .toolbar { display: none; }
+  .toolbar, .solo-pantalla { display: none; }
   #hoja { padding: 0; }
   .pagina, .anexo { box-shadow: none; margin: 0; }
   .pagina { width: 210mm; height: 296.9mm; aspect-ratio: auto; break-after: page; }

@@ -10,6 +10,14 @@ PROXIMA = {
 
 VERSIONES = [
     {
+        "version": "2.4.2", "fecha": "18/12/2026",
+        "titulo": "Anexo más corto",
+        "cambios": [
+            "La experiencia (en qué se gastó cada subida de nivel) se ve en el navegador, pero ya no sale en el PDF.",
+            "Otros datos ya no repite la religión ni la clase de mago, que están en la hoja.",
+        ],
+    },
+    {
         "version": "2.4.1", "fecha": "18/12/2026",
         "titulo": "Especializaciones en la hoja",
         "cambios": [
